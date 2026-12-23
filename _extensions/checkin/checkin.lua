@@ -59,6 +59,42 @@ local function site_root()
 	return (offset:gsub("/*$", "/"))
 end
 
+--- Set when the page gets the browser code, so that its lists can be ticked.
+local active = false
+
+--- @param inlines pandoc.Inlines The text of one item
+--- @return pandoc.Inlines The text as the label of a checkbox
+local function checkbox(inlines)
+	local hash = pandoc.utils.sha1(pandoc.utils.stringify(inlines))
+	local label = pandoc.Inlines({
+		pandoc.RawInline("html", '<label><input type="checkbox" data-checkin-item="' .. hash .. '">'),
+	})
+	label:extend(inlines)
+	label:insert(pandoc.RawInline("html", "</label>"))
+	return label
+end
+
+--- @param list pandoc.BulletList|pandoc.OrderedList
+--- @return pandoc.BulletList|pandoc.OrderedList
+local function tickable(list)
+	for _, item in ipairs(list.content) do
+		local first = item[1]
+		if first and (first.t == "Plain" or first.t == "Para") then
+			first.content = checkbox(first.content)
+		end
+	end
+	return list
+end
+
+--- @param div pandoc.Div
+--- @return pandoc.Div|nil
+local function check_list(div)
+	if not active or not div.classes:includes("checkin-list") then
+		return nil
+	end
+	return div:walk({ BulletList = tickable, OrderedList = tickable })
+end
+
 --- @param meta table Document metadata
 --- @return nil
 local function run(meta)
@@ -85,8 +121,13 @@ local function run(meta)
 	-- `<` is escaped so that no value can close the script element.
 	local json = quarto.json.encode(cfg):gsub("<", "\\u003c")
 	quarto.doc.include_text("in-header", '<script type="application/json" id="checkin-config">' .. json .. "</script>")
-	quarto.doc.add_html_dependency({ name = EXTENSION_NAME, scripts = { "checkin.js" } })
+	quarto.doc.add_html_dependency({
+		name = EXTENSION_NAME,
+		scripts = { "checkin.js" },
+		stylesheets = { "checkin.css" },
+	})
+	active = true
 	return nil
 end
 
-return { { Meta = run } }
+return { { Meta = run }, { Div = check_list } }

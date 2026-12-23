@@ -2,7 +2,10 @@
 import { build } from "esbuild";
 
 await build({
-  entryPoints: { checkin: "src/browser/main.ts" },
+  entryPoints: [
+    { in: "src/browser/main.ts", out: "checkin" },
+    { in: "src/browser/checkin.css", out: "checkin" },
+  ],
   outdir: "_extensions/checkin",
   bundle: true,
   format: "iife",

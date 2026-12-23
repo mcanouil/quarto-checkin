@@ -2,4 +2,9 @@
 title: Setup
 ---
 
-Content.
+::: {.checkin-list}
+
+- Install Quarto
+- Open the **project** folder
+
+:::

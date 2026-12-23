@@ -5,4 +5,8 @@ extensions:
     relay: ""
 ---
 
-Content.
+::: {.checkin-list}
+
+- A plain item
+
+:::

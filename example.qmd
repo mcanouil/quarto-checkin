@@ -15,6 +15,15 @@ extensions:
       interests: Helping participants during the workshop
 ---
 
+## Check list
+
+::: {.checkin-list}
+
+- Install Quarto.
+- Render this document.
+
+:::
+
 ## Options
 
 The render checks the options under `extensions.checkin` and lists every problem at once.

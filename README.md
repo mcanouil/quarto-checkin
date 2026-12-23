@@ -4,8 +4,8 @@ A trainer cannot see who is stuck during a workshop.
 Checkin is being built to show where each participant is and who needs help, live and end-to-end encrypted, with no accounts and no attendance record.
 
 It is not released.
-Today it only checks its options when a page is rendered, and adds them to the page.
-Nothing is shown to participants and nothing is sent.
+Today it checks its options when a page is rendered, and turns check lists into boxes that participants can tick.
+The ticks stay in the participant's browser, and nothing is sent.
 
 ## Installation
 
@@ -21,6 +21,20 @@ If you use version control, commit that directory.
 [`example.qmd`](example.qmd) is a short document that you can copy.
 The extension works with HTML pages in Quarto 1.8.26 or later.
 It adds nothing to other formats, including Reveal.js slides, or to a page without `relay`.
+
+Put a list in a `.checkin-list` div to give each item a box.
+
+```markdown
+::: {.checkin-list}
+
+- Install Quarto.
+- Render your first page.
+
+:::
+```
+
+Items with the same text share one tick, also across the pages of a website.
+In other formats, and without `relay`, the list stays a plain list.
 
 ## Licence
 
