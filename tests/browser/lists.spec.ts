@@ -1,12 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import type { Progress } from "../../src/browser/progress";
+import type { CheckinApi } from "../../src/browser/main";
+import type { Progress, ProgressProvider } from "../../src/browser/progress";
 
-interface Api {
-  read(): Progress;
-  provide(provider: { read(): unknown; subscribe(changed: () => void): void }): void;
-}
-type CheckinWindow = Window & { quartoCheckin: Api };
+type CheckinWindow = Window & { quartoCheckin: CheckinApi };
 
 const read = (page: Page) => page.evaluate(() => (window as unknown as CheckinWindow).quartoCheckin.read());
 
@@ -58,7 +55,7 @@ test("provide() after the script replaces the default, and the last call wins", 
   await page.goto("/setup.html");
   await page.evaluate((progress) => {
     const api = (window as unknown as CheckinWindow).quartoCheckin;
-    api.provide({ read: () => null, subscribe: () => {} });
+    api.provide({ read: () => ({ ...progress, modules: [] }), subscribe: () => {} });
     api.provide({ read: () => progress, subscribe: () => {} });
   }, custom);
   expect(await read(page)).toEqual(custom);
@@ -73,7 +70,7 @@ test("provide() before the script replaces the default", async ({ page }) => {
         this.provider = provider;
       },
     };
-    target.quartoCheckin.provide({ read: () => progress, subscribe: () => {} });
+    target.quartoCheckin.provide({ read: () => progress, subscribe: () => {} } satisfies ProgressProvider);
   }, custom);
   await page.goto("/setup.html");
   expect(await read(page)).toEqual(custom);

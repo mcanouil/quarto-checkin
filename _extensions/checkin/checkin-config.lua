@@ -95,11 +95,7 @@ function M.problems(cfg, written)
 	if not privacy.contact then
 		add("Set `extensions.checkin.privacy.contact`: whom to ask about the data.")
 	end
-	local known = false
-	for _, basis in ipairs(BASES) do
-		known = known or basis == privacy.legalBasis
-	end
-	if not known then
+	if not pandoc.List(BASES):includes(privacy.legalBasis) then
 		add("Set `extensions.checkin.privacy.legal-basis` to one of `" .. table.concat(BASES, "`, `") .. "`.")
 	end
 	if privacy.legalBasis == "legitimate-interests" and not privacy.interests then

@@ -70,6 +70,10 @@ silent
 page_lacks 'checkin-config'
 render other-typst 0 pdf
 silent
+# HTML slide formats other than Reveal.js are not pages either.
+render other-slidy 0
+silent
+page_lacks 'checkin-config'
 
 render french 0
 silent

@@ -59,9 +59,6 @@ local function site_root()
 	return (offset:gsub("/*$", "/"))
 end
 
---- Set when the page gets the browser code, so that its lists can be ticked.
-local active = false
-
 --- @param inlines pandoc.Inlines The text of one item
 --- @return pandoc.Inlines The text as the label of a checkbox
 local function checkbox(inlines)
@@ -89,17 +86,31 @@ end
 --- @param div pandoc.Div
 --- @return pandoc.Div|nil
 local function check_list(div)
-	if not active or not div.classes:includes("checkin-list") then
+	if not div.classes:includes("checkin-list") then
 		return nil
 	end
 	return div:walk({ BulletList = tickable, OrderedList = tickable })
 end
 
+--- @return boolean Whether the output is an HTML page, and not slides
+local function is_page()
+	if not quarto.doc.is_format("html:js") then
+		return false
+	end
+	for _, slides in ipairs({ "revealjs", "slidy", "slideous", "s5", "dzslides" }) do
+		if quarto.doc.is_format(slides) then
+			return false
+		end
+	end
+	return true
+end
+
+--- Checks the options and adds the browser code to the page.
 --- @param meta table Document metadata
---- @return nil
-local function run(meta)
-	if not quarto.doc.is_format("html:js") or quarto.doc.is_format("revealjs") then
-		return nil
+--- @return boolean Whether the page got the browser code
+local function setup(meta)
+	if not is_page() then
+		return false
 	end
 
 	local _, resolved = checker:options(meta)
@@ -113,7 +124,7 @@ local function run(meta)
 		os.exit(1)
 	end
 	if not cfg.relay then
-		return nil
+		return false
 	end
 
 	cfg.root = site_root()
@@ -126,8 +137,16 @@ local function run(meta)
 		scripts = { "checkin.js" },
 		stylesheets = { "checkin.css" },
 	})
-	active = true
-	return nil
+	return true
 end
 
-return { { Meta = run }, { Div = check_list } }
+--- @param doc pandoc.Pandoc
+--- @return pandoc.Pandoc|nil
+local function run(doc)
+	if not setup(doc.meta) then
+		return nil
+	end
+	return doc:walk({ Div = check_list })
+end
+
+return { { Pandoc = run } }
