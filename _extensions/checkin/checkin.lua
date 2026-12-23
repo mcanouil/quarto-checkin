@@ -85,6 +85,7 @@ local function run(meta)
 	-- `<` is escaped so that no value can close the script element.
 	local json = quarto.json.encode(cfg):gsub("<", "\\u003c")
 	quarto.doc.include_text("in-header", '<script type="application/json" id="checkin-config">' .. json .. "</script>")
+	quarto.doc.add_html_dependency({ name = EXTENSION_NAME, scripts = { "checkin.js" } })
 	return nil
 end
 

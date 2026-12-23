@@ -7,3 +7,6 @@ _site/
 .DS_Store
 
 # The documentation website keeps its own .gitignore for the files it generates.
+node_modules/
+test-results/
+playwright-report/
