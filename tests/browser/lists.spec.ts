@@ -79,12 +79,15 @@ test("provide() before the script replaces the default", async ({ page }) => {
 test("boxes still tick when storage is refused", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  // Only the keys of the extension: the scripts of Quarto do not expect a refusal.
   await page.addInitScript(() => {
-    Object.defineProperty(window, "localStorage", {
-      get() {
-        throw new DOMException("refused", "SecurityError");
-      },
-    });
+    for (const method of ["getItem", "setItem"] as const) {
+      const original = Storage.prototype[method] as (...args: string[]) => string | null;
+      Storage.prototype[method] = function (this: Storage, ...args: string[]) {
+        if (args[0]?.startsWith("checkin:")) throw new DOMException("refused", "SecurityError");
+        return original.apply(this, args);
+      } as never;
+    }
   });
   await page.goto("/setup.html");
   const box = page.getByRole("checkbox", { name: "Install Quarto" });
