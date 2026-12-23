@@ -1,0 +1,17 @@
+---
+title: stop-localhost-lookalike
+format: html
+filters:
+  - checkin
+extensions:
+  checkin:
+    relay: http://localhost.example.org
+    privacy:
+      controller: Example Training
+      contact: privacy@example.org
+      legal-basis: consent
+---
+
+## Section
+
+Content.

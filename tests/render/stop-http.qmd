@@ -1,0 +1,17 @@
+---
+title: stop-http
+format: html
+filters:
+  - checkin
+extensions:
+  checkin:
+    relay: http://example.org
+    privacy:
+      controller: Example Training
+      contact: privacy@example.org
+      legal-basis: consent
+---
+
+## Section
+
+Content.

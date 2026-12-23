@@ -1,0 +1,123 @@
+#!/usr/bin/env bash
+# Renders each fixture and checks the exit status, the output file and the messages.
+set -uo pipefail
+
+root="$(cd "$(dirname "$0")/../.." && pwd)"
+work="$(mktemp -d)"
+trap 'rm -rf "${work}"' EXIT
+cp -R "${root}/_extensions" "${root}"/tests/render/*.qmd "${work}/"
+cd "${work}" || exit 1
+
+failures=0
+name=""
+log=""
+html=""
+
+fail() {
+	echo "FAIL ${name}: $1"
+	failures=$((failures + 1))
+}
+
+# render <fixture> <expected exit status> [output extension]
+render() {
+	name="$1"
+	html="${name}.${3:-html}"
+	rm -f "${html}"
+	log="$(quarto render "${name}.qmd" 2>&1)"
+	local status=$?
+	[[ "${status}" -eq "$2" ]] || fail "exit status ${status}, expected $2"
+	if [[ "$2" -eq 0 ]]; then
+		[[ -f "${html}" ]] || fail "no output written"
+	else
+		[[ ! -f "${html}" ]] || fail "HTML written"
+	fi
+}
+
+says() { grep -qF -- "$1" <<<"${log}" || fail "output lacks: $1"; }
+silent() { ! grep -qE '\(W\)|\(E\)|WARN|ERROR' <<<"${log}" || fail "output has a warning or an error"; }
+page_has() { grep -qF -- "$1" "${html}" 2>/dev/null || fail "page lacks: $1"; }
+page_lacks() { ! grep -qF -- "$1" "${html}" 2>/dev/null || fail "page has: $1"; }
+# Quarto echoes the front matter itself, so that one line is left out.
+hides_secret() {
+	! grep -qF 'DoNotPrintMe' <<<"$(grep -v '^ *owner-secret:' <<<"${log}")" || fail "a message shows the secret"
+}
+
+render ok 0
+silent
+page_has '<script type="application/json" id="checkin-config">'
+page_has '"relay":"https://checkin.example.workers.dev"'
+page_has '"root":"./"'
+page_has '"expiresAfter":72'
+page_has '"controller":"Example \u003c/script> Training"'
+page_has '"contact":"privacy@example.org"'
+page_has '"legalBasis":"legitimate-interests"'
+page_has '"interests":"Helping participants"'
+page_has '"dpo":"dpo@example.org"'
+page_has '"policyUrl":"https://example.org/privacy"'
+page_has '"join":"Join"'
+page_has '"leave":"Leave"'
+
+render ok-localhost 0
+silent
+page_has '"relay":"http://localhost:8787"'
+
+render off 0
+silent
+page_lacks 'checkin'
+
+render other-format 0
+silent
+page_lacks 'checkin-config'
+render other-typst 0 pdf
+silent
+
+render french 0
+silent
+page_has '"join":"Rejoindre"'
+page_has '"leave":"Partir"'
+
+for key in controller contact legal-basis; do
+	render "stop-privacy-${key}" 1
+	says "extensions.checkin.privacy.${key}"
+done
+render stop-interests 1
+says 'privacy.interests'
+render stop-basis 1
+for basis in legitimate-interests consent contract public-task; do
+	says "${basis}"
+done
+render stop-http 1
+says 'HTTPS'
+render stop-localhost-lookalike 1
+says 'HTTPS'
+for case in zero high fraction; do
+	render "stop-expiry-${case}" 1
+	says '1 to 168'
+done
+for case in stop-secret stop-secret-off; do
+	render "${case}" 1
+	says 'No secret goes in YAML'
+	hides_secret
+done
+render stop-many 1
+says 'HTTPS'
+says '1 to 168'
+says 'privacy.controller'
+says 'privacy.contact'
+says 'privacy.legal-basis'
+
+# A page below the root of a website points back to it.
+mkdir -p site/pages
+cp -R _extensions site/
+printf 'project:\n  type: website\n' >site/_quarto.yml
+cp ok-localhost.qmd site/pages/page.qmd
+name="project"
+html="site/_site/pages/page.html"
+log="$(quarto render site 2>&1)" || fail "the project does not render"
+page_has '"root":"../"'
+
+if [[ "${failures}" -gt 0 ]]; then
+	echo "${failures} check(s) failed."
+	exit 1
+fi
+echo "All render checks passed."

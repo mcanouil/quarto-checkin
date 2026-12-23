@@ -1,0 +1,20 @@
+---
+title: ok
+format: html
+filters:
+  - checkin
+extensions:
+  checkin:
+    relay: https://checkin.example.workers.dev/
+    privacy:
+      controller: Example </script> Training
+      contact: privacy@example.org
+      legal-basis: legitimate-interests
+      interests: Helping participants
+      dpo: dpo@example.org
+      policy-url: https://example.org/privacy
+---
+
+## Section
+
+Content.

@@ -5,41 +5,31 @@ author: "Mickaël Canouil"
 format: html
 filters:
   - checkin
+extensions:
+  checkin:
+    relay: http://localhost:8787
+    privacy:
+      controller: Example Training
+      contact: privacy@example.org
+      legal-basis: legitimate-interests
+      interests: Helping participants during the workshop
 ---
 
-## Basic Usage
+## Options
 
-Apply the filter using the `checkin` class:
+The render checks the options under `extensions.checkin` and lists every problem at once.
 
-::: {.checkin}
-This content will be processed by the filter.
-:::
+| Option | Value |
+| --- | --- |
+| `relay` | Address of the relay, with HTTPS, or `http://localhost`. Without it, nothing is added. |
+| `privacy.controller` | Who is responsible for the data. |
+| `privacy.contact` | Whom to ask about the data. |
+| `privacy.legal-basis` | `legitimate-interests`, `consent`, `contract` or `public-task`. |
+| `privacy.interests` | Needed with `legitimate-interests`. |
+| `privacy.dpo` | Data protection officer, optional. |
+| `privacy.policy-url` | Privacy policy, optional. |
+| `expires-after` | Hours that data is kept, from 1 to 168. The default is 72. |
 
-## With Options
+: {tbl-colwidths="[30,70]"}
 
-Pass options as attributes:
-
-::: {.checkin option1="value1"}
-This content has custom options applied.
-:::
-
-## Multiple Options
-
-Combine multiple options:
-
-::: {.checkin option1="value1" option2="value2"}
-This content has multiple options applied.
-:::
-
-## Nested Content
-
-The filter handles nested content:
-
-::: {.checkin}
-### Heading Inside Filter
-
-- List item 1.
-- List item 2.
-
-Paragraph with **bold** and *italic* text.
-:::
+The relay is not released yet.
