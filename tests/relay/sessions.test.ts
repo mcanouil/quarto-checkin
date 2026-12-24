@@ -221,9 +221,9 @@ describe("states and answers", () => {
   test("unknown fields are not kept", async () => {
     const at = await room();
     const who = await person();
-    const body = { ...envelope(who.id, who.publicKey, 1), name: "Ada" };
+    const body = { ...envelope(who.id, who.publicKey, 1), name: "Ada Lovelace" };
     expect((await call("PUT", pathOf(at, who), { token: who.token, body })).status).toBe(200);
-    expect((await stored(at)).text).not.toContain("Ada");
+    expect((await stored(at)).text).not.toContain("Ada Lovelace");
   });
 
   test.each([
