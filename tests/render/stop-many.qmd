@@ -1,0 +1,14 @@
+---
+title: stop-many
+format: html
+filters:
+  - checkin
+extensions:
+  checkin:
+    relay: http://example.org
+    expires-after: 0
+---
+
+## Section
+
+Content.

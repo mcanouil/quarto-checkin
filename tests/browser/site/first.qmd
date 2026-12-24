@@ -1,0 +1,10 @@
+---
+title: First module
+---
+
+::: {.checkin-list}
+
+1. Install Quarto
+2. Render the page
+
+:::

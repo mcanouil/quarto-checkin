@@ -1,43 +1,152 @@
---- Checkin - Filter
 --- @module "checkin"
---- @license MIT License
+--- @license MIT
 --- @copyright 2026 Mickaël Canouil
 --- @author Mickaël Canouil
---- @brief Pandoc AST filter for checkin.
---- @description A Quarto extension that shows a trainer where workshop participants are and who needs help, live and end-to-end encrypted, with no accounts and no attendance record.
+---
+--- Checks the options of an HTML page and hands them to the browser code.
 
---- Extension name constant
-local EXTENSION_NAME = 'checkin'
+local EXTENSION_NAME = "checkin"
 
---- Load modules as needed:
---- local str = require(quarto.utils.resolve_path('_vendor/quarto-lua-modules/string.lua'):gsub('%.lua$', ''))
---- local log = require(quarto.utils.resolve_path('_vendor/quarto-lua-modules/logging.lua'):gsub('%.lua$', ''))
---- local meta = require(quarto.utils.resolve_path('_vendor/quarto-lua-modules/metadata.lua'):gsub('%.lua$', ''))
-
---- Process Div elements
---- @param el pandoc.Div
---- @return pandoc.Div
-local function process_div(el)
-  -- Check if this div should be processed
-  if not el.classes:includes('checkin') then
-    return el
-  end
-
-  -- Process the element
-  -- Add your transformation logic here
-
-  return el
+--- @param path string A Lua file, relative to this one
+--- @return table
+local function load_module(path)
+	return require((quarto.utils.resolve_path(path):gsub("%.lua$", "")))
 end
 
---- Process Header elements
---- @param el pandoc.Header
---- @return pandoc.Header
-local function process_header(el)
-  -- Add header processing logic here
-  return el
+local config = load_module("checkin-config.lua")
+local log = load_module("_vendor/quarto-lua-modules/logging.lua")
+local schema = load_module("_vendor/quarto-wizard/schema.lua")
+local check = load_module("_vendor/quarto-lua-modules/schema-check.lua")
+
+--- Warns about unknown options and wrong types.
+local checker = check.new(schema, EXTENSION_NAME)
+
+--- Read the interface text: English, then the language of the document,
+--- then the `language` keys of the document.
+--- @param meta table Document metadata
+--- @return table<string, string> Keys without the `checkin-` prefix
+local function interface_text(meta)
+	local lang = meta.lang and pandoc.utils.stringify(meta.lang) or "en"
+	local names = { "_language.yml", "_language-" .. (lang:match("^%a+") or "en"):lower() .. ".yml" }
+	local sources = {}
+	for _, name in ipairs(names) do
+		local file = io.open(quarto.utils.resolve_path(name), "r")
+		if file then
+			sources[#sources + 1] = pandoc.read("---\n" .. file:read("a") .. "\n---\n", "markdown").meta
+			file:close()
+		end
+	end
+	sources[#sources + 1] = meta.language
+
+	local result = {}
+	for _, source in ipairs(sources) do
+		for key, value in pairs(source) do
+			local short = key:match("^checkin%-(.+)$")
+			if short then
+				result[short] = pandoc.utils.stringify(value)
+			end
+		end
+	end
+	return result
 end
 
-return {
-  { Div = process_div },
-  { Header = process_header }
-}
+--- @return string The relative path from the page to the site root, ending in `/`
+local function site_root()
+	local offset = quarto.project.offset
+	if offset == nil or offset == "" then
+		return "./"
+	end
+	return (offset:gsub("/*$", "/"))
+end
+
+--- @param inlines pandoc.Inlines The text of one item
+--- @return pandoc.Inlines The text as the label of a checkbox
+local function checkbox(inlines)
+	local hash = pandoc.utils.sha1(pandoc.utils.stringify(inlines))
+	local label = pandoc.Inlines({
+		pandoc.RawInline("html", '<label><input type="checkbox" data-checkin-item="' .. hash .. '">'),
+	})
+	label:extend(inlines)
+	label:insert(pandoc.RawInline("html", "</label>"))
+	return label
+end
+
+--- @param list pandoc.BulletList|pandoc.OrderedList
+--- @return pandoc.BulletList|pandoc.OrderedList
+local function tickable(list)
+	for _, item in ipairs(list.content) do
+		local first = item[1]
+		if first and (first.t == "Plain" or first.t == "Para") then
+			first.content = checkbox(first.content)
+		end
+	end
+	return list
+end
+
+--- @param div pandoc.Div
+--- @return pandoc.Div|nil
+local function check_list(div)
+	if not div.classes:includes("checkin-list") then
+		return nil
+	end
+	return div:walk({ BulletList = tickable, OrderedList = tickable })
+end
+
+--- @return boolean Whether the output is an HTML page, and not slides
+local function is_page()
+	if not quarto.doc.is_format("html:js") then
+		return false
+	end
+	for _, slides in ipairs({ "revealjs", "slidy", "slideous", "s5", "dzslides" }) do
+		if quarto.doc.is_format(slides) then
+			return false
+		end
+	end
+	return true
+end
+
+--- Checks the options and adds the browser code to the page.
+--- @param meta table Document metadata
+--- @return boolean Whether the page got the browser code
+local function setup(meta)
+	if not is_page() then
+		return false
+	end
+
+	local _, resolved = checker:options(meta)
+	local cfg = config.read(resolved and resolved.merged or {})
+	local problems = config.problems(cfg, meta.extensions and meta.extensions[EXTENSION_NAME])
+	if #problems > 0 then
+		for _, problem in ipairs(problems) do
+			log.log_error(EXTENSION_NAME, problem)
+		end
+		-- Quarto 1 logs an error raised in a filter and still writes the page.
+		os.exit(1)
+	end
+	if not cfg.relay then
+		return false
+	end
+
+	cfg.root = site_root()
+	cfg.text = interface_text(meta)
+	-- `<` is escaped so that no value can close the script element.
+	local json = quarto.json.encode(cfg):gsub("<", "\\u003c")
+	quarto.doc.include_text("in-header", '<script type="application/json" id="checkin-config">' .. json .. "</script>")
+	quarto.doc.add_html_dependency({
+		name = EXTENSION_NAME,
+		scripts = { "checkin.js" },
+		stylesheets = { "checkin.css" },
+	})
+	return true
+end
+
+--- @param doc pandoc.Pandoc
+--- @return pandoc.Pandoc|nil
+local function run(doc)
+	if not setup(doc.meta) then
+		return nil
+	end
+	return doc:walk({ Div = check_list })
+end
+
+return { { Pandoc = run } }
