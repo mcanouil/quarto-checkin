@@ -12,7 +12,11 @@
     "test:render": "./tests/render/run.sh",
     "test:browser": "playwright test",
     "test:relay": "vitest run --config relay/vitest.config.ts",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p relay"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p relay",
+    "relay:dev": "cd relay && REGION=none cf dev -- --port 8787 --strictPort",
+    "relay:deploy": "test -n \"$ALLOWED_ORIGINS\" || { echo 'Set ALLOWED_ORIGINS. A deployment without it allows no website.' >&2; exit 1; }; cd relay && cf deploy",
+    "relay:check": "esbuild relay/check.ts --bundle --platform=node --format=esm --log-level=warning --outfile=node_modules/.cache/checkin/check.mjs && node node_modules/.cache/checkin/check.mjs",
+    "relay:load": "esbuild benchmarks/load.ts --bundle --platform=node --format=esm --log-level=warning --outfile=node_modules/.cache/checkin/load.mjs && node node_modules/.cache/checkin/load.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",

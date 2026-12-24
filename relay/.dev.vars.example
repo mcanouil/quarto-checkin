@@ -1,0 +1,3 @@
+# Copy this file to .dev.vars for `npm run relay:dev`. Never commit .dev.vars.
+# The relay refuses a secret of fewer than 24 characters.
+OWNER_SECRET=local-owner-secret-for-development

@@ -16,3 +16,6 @@ playwright-report/
 .env.*
 !.env.example
 .dev.vars
+
+# A load run keeps its session here.
+.load-session.json
