@@ -33,6 +33,9 @@ The free plan is sufficient.
    npm run relay:check -- https://checkin-relay.<account>.workers.dev
    ```
 
+A new address can take a minute to answer.
+If the check fails at `reach the relay`, wait, then run it again.
+
 Each line of the check starts with `ok`.
 If a step fails, the check names the step, tells you what to change, and exits with code 1.
 
