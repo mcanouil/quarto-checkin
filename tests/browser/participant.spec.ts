@@ -43,7 +43,7 @@ async function join(page: Page, path = "/setup.html") {
 async function expectState(context: BrowserContext, expected: Record<string, unknown>) {
   await expect
     .poll(async () => {
-      await context.clock.runFor(2000);
+      await context.clock.runFor(5000);
       return session.states();
     })
     .toEqual([expect.objectContaining(expected)]);

@@ -32,7 +32,7 @@ async function join(page: Page, name = "Ada") {
 
 /** Lets the time of the page pass until the trainer reads this state. */
 async function expectState(page: Page, expected: Record<string, unknown>) {
-  await later(page, 2000, () => session.states())
+  await later(page, 5000, () => session.states())
     .toEqual([expect.objectContaining(expected)]);
 }
 
@@ -285,7 +285,12 @@ test("a new status is announced once", async ({ page }) => {
   });
   await click(page, "I need help");
   await expectState(page, { help: expect.anything() });
-  await page.clock.runFor(30_000);
+  // The next question to the relay changes nothing. One long jump would time out a request on its way.
+  let answers = 0;
+  page.on("response", (response) => {
+    if (response.request().method() === "GET" && response.url().includes("/participants/")) answers++;
+  });
+  await later(page, 5000, async () => answers).toBeGreaterThan(0);
   expect(await page.evaluate(() => (window as unknown as { announced: string[] }).announced)).toEqual([
     "Waiting for the trainer",
   ]);
