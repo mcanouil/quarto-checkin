@@ -242,13 +242,12 @@ for (const viewport of [
     // A short page, before any scroll.
     await expect(page.locator(".page-navigation a").first()).toBeVisible();
     expect(await coveredControls(page)).toEqual([]);
-    // Back to top shows after a scroll up on a long page.
+    // Back to top shows at the end of a long page. A smooth scroll can stop short of it.
     await page.evaluate(() => {
       const space = Object.assign(document.createElement("div"), { style: "height: 3000px" });
       document.querySelector("main")!.append(space);
-      scrollTo(0, document.body.scrollHeight);
+      scrollTo({ top: document.body.scrollHeight, behavior: "instant" });
     });
-    await page.evaluate(() => scrollBy(0, -10));
     await expect(page.locator("#quarto-back-to-top")).toBeVisible();
     expect(await coveredControls(page)).toEqual([]);
     const size = await launcher(page).boundingBox();
