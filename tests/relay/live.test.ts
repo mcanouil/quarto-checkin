@@ -30,7 +30,7 @@ function ask(path: string, headers: Record<string, string> = {}) {
   const request = new Request(`https://relay.example${path}`, {
     headers: { upgrade: "websocket", origin: ORIGIN, ...headers },
   });
-  return worker.fetch(request, env);
+  return worker.fetch(request as Parameters<typeof worker.fetch>[0], env);
 }
 
 /** Opens a socket. `next()` gives each message, then the code of the close, in order. */

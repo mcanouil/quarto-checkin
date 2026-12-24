@@ -27,7 +27,7 @@ export async function call(method: string, path: string, { token, body, headers,
     },
     body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body),
   });
-  const response = await worker.fetch(request, settings);
+  const response = await worker.fetch(request as Parameters<typeof worker.fetch>[0], settings);
   const text = await response.text();
   return { status: response.status, headers: response.headers, text, body: text === "" ? null : JSON.parse(text) };
 }
