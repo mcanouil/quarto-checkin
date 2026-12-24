@@ -19,6 +19,7 @@
     "relay:load": "esbuild benchmarks/load.ts --bundle --platform=node --format=esm --log-level=warning --outfile=node_modules/.cache/checkin/load.mjs && node node_modules/.cache/checkin/load.mjs"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
     "esbuild": "^0.28.2",

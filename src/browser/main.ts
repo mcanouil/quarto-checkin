@@ -10,6 +10,7 @@ import { type Participant, startParticipant } from "./participant";
 import { currentProvider, provide, type Progress, type ProgressProvider } from "./progress";
 import { relayClient } from "./relay-client";
 import { openStore } from "./store";
+import { mountPanel } from "./ui/panel";
 
 export interface CheckinApi {
   provide(provider: ProgressProvider): void;
@@ -47,5 +48,17 @@ async function start(): Promise<Participant | null> {
 }
 
 const participant = start();
-participant.catch((error: unknown) => console.error(error));
+const invited = link?.kind === "join";
+
+/** Without a participant, there is a button only for the person who opened a join link. */
+function mount(participant: Participant | null, error?: string): void {
+  if (participant === null && !invited) return;
+  const storageRefused = participant === null && error === undefined;
+  mountPanel({ participant, config: readConfig(), storageRefused, error, open: invited });
+}
+
+participant.then(mount, (error: unknown) => {
+  console.error(error);
+  mount(null, error instanceof Error ? error.message : String(error));
+});
 window.quartoCheckin = { provide, read: () => currentProvider().read(), link, participant };

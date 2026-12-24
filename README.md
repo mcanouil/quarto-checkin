@@ -4,8 +4,9 @@ A trainer cannot see who is stuck during a workshop.
 Checkin is being built to show where each participant is and who needs help, live and end-to-end encrypted, with no accounts and no attendance record.
 
 It is not released.
-Today it checks its options when a page is rendered, and turns check lists into boxes that participants can tick.
-The ticks stay in the participant's browser, and nothing is sent.
+Today it checks its options when a page is rendered, turns check lists into boxes that participants can tick, and gives participants a panel to join a session.
+Before someone joins, their ticks stay in their own browser, and their name, progress and messages are not sent.
+The page for the trainer is not built yet.
 
 ## Installation
 
