@@ -1,9 +1,9 @@
 // A set kept in the browser, or in memory when the browser refuses storage.
+import { siteRoot } from "./config";
 
 /** The start of every key of this site. Read after the page has loaded. */
 export function storagePrefix(): string {
-  const config = JSON.parse(document.getElementById("checkin-config")?.textContent ?? "{}") as { root?: string };
-  return `checkin:${new URL(config.root ?? "./", location.href).pathname}:`;
+  return `checkin:${siteRoot()}:`;
 }
 
 export function storedSet(key: string) {

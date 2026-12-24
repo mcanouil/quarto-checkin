@@ -157,6 +157,11 @@ function pad(content: Bytes): Bytes {
   return padded;
 }
 
+/** Whether `seal` accepts the content. */
+export function fits(content: unknown): boolean {
+  return LENGTH_BYTES + utf8(JSON.stringify(content)).length <= Math.max(...LIMITS.buckets);
+}
+
 function unpad(padded: ArrayBuffer): Bytes {
   const length = new DataView(padded).getUint32(0);
   return new Uint8Array(padded, LENGTH_BYTES, length);
@@ -247,7 +252,7 @@ function parseModule(value: unknown): ModuleProgress {
   return { title: text(title), opened: count(opened), total: count(total) };
 }
 
-function parseProgress(value: unknown): Progress {
+export function parseProgress(value: unknown): Progress {
   const { modules, boxes } = record(value);
   const { ticked, total } = record(boxes);
   return { modules: list(modules, parseModule), boxes: { ticked: count(ticked), total: count(total) } };

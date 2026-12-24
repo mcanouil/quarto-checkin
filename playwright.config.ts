@@ -10,10 +10,18 @@ export default defineConfig({
     { name: "firefox", use: { ...devices["Desktop Firefox"] } },
     { name: "webkit", use: { ...devices["Desktop Safari"] } },
   ],
-  webServer: {
-    command: "node tests/browser/serve.mjs",
-    url: "http://localhost:4173/",
-    timeout: 120_000,
-    reuseExistingServer: false,
-  },
+  webServer: [
+    {
+      command: "node tests/browser/serve.mjs",
+      url: "http://localhost:4173/",
+      timeout: 120_000,
+      reuseExistingServer: false,
+    },
+    {
+      command: "node tests/browser/relay.mjs",
+      url: "http://localhost:8787/v1/info",
+      timeout: 120_000,
+      reuseExistingServer: false,
+    },
+  ],
 });

@@ -13,9 +13,19 @@ export function onTick(listener: () => void): void {
 
 export function startCheckLists(): void {
   whenParsed(() => {
-    const ticks = storedSet(`${storagePrefix()}ticks`);
-    const ticked = ticks.load();
-    for (const box of boxes()) box.checked = ticked.has(box.dataset.checkinItem!);
+    const key = `${storagePrefix()}ticks`;
+    const ticks = storedSet(key);
+    const paint = () => {
+      const ticked = ticks.load();
+      for (const box of boxes()) box.checked = ticked.has(box.dataset.checkinItem!);
+    };
+    paint();
+    // Another tab has changed a tick.
+    addEventListener("storage", (event) => {
+      if (event.key !== key) return;
+      paint();
+      for (const listener of listeners) listener();
+    });
     document.addEventListener("change", (event) => {
       const box = event.target;
       if (!(box instanceof HTMLInputElement) || !box.matches(BOXES)) return;
