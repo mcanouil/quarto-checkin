@@ -8,7 +8,7 @@ import {
   PROTOCOL_VERSION,
   type RelayError,
 } from "../../src/shared/protocol";
-import { attempt, type Env, type Result, type Session } from "./session";
+import { attempt, type Env, type Result, type Session, TOKEN } from "./session";
 import { Refusal, sameHash, unauthorised } from "./store";
 
 export { Session } from "./session";
@@ -35,7 +35,6 @@ const STATUS: Record<ErrorCode, number> = {
 
 // base64url without padding, with the exact length of each kind of value.
 const ID = /^[\w-]{22}$/;
-const TOKEN = /^[\w-]{43}$/;
 const PUBLIC_KEY = /^[\w-]{87}$/;
 const NONCE = /^[\w-]{16}$/;
 const CONTENT = /^[\w-]+$/;
@@ -52,9 +51,10 @@ function isAllowed(origin: string, env: Env): boolean {
   });
 }
 
-function checkVersion(request: Request): void {
-  const text = request.headers.get("x-checkin-version") ?? "";
-  if (!/^\d+$/.test(text)) throw badRequest("The header x-checkin-version is missing or malformed.");
+function checkVersion(text: string | null): void {
+  if (text === null || !/^\d+$/.test(text)) {
+    throw badRequest("The version of the extension is missing or malformed.");
+  }
   const version = Number(text);
   if (version === PROTOCOL_VERSION) return;
   const side = version < PROTOCOL_VERSION ? "extension" : "relay";
@@ -151,16 +151,17 @@ function valueOf<T>(result: Result<T>): T {
 
 async function route(request: Request, env: Env): Promise<unknown> {
   const { method } = request;
-  const [version, resource, id, group, participantId, answer, ...rest] = new URL(request.url).pathname
-    .slice(1)
-    .split("/");
+  const { pathname, searchParams } = new URL(request.url);
+  const [version, resource, id, group, participantId, answer, ...rest] = pathname.slice(1).split("/");
   const unknown = () => badRequest("The relay does not know this request.");
   if (version !== "v1" || rest.length > 0) throw unknown();
   if (resource === "info" && id === undefined && method === "GET") {
     return { version: PROTOCOL_VERSION, region: region(env) };
   }
 
-  checkVersion(request);
+  // A page cannot set a header on a socket.
+  const live = group === "live" && participantId === undefined;
+  checkVersion(live ? searchParams.get("version") : request.headers.get("x-checkin-version"));
   if (resource !== "sessions") throw unknown();
   if (id === undefined && method === "POST") return start(request, env);
   if (!matches(id, ID)) throw unknown();
@@ -179,6 +180,14 @@ async function route(request: Request, env: Env): Promise<unknown> {
 
   if (group === "states" && participantId === undefined && method === "GET") {
     return valueOf(await target.states(await tokenHash(request)));
+  }
+
+  if (live && method === "GET") {
+    if (request.headers.get("upgrade")?.toLowerCase() !== "websocket") {
+      throw badRequest("This address answers to a WebSocket only.");
+    }
+    valueOf(await target.info());
+    return target.fetch(request);
   }
 
   if (group === "participants" && matches(participantId, ID)) {
@@ -220,7 +229,8 @@ export default {
           return new Response(null, { status: 204, headers });
         }
       }
-      return Response.json((await route(request, env)) ?? {}, { headers });
+      const reply = await route(request, env);
+      return reply instanceof Response ? reply : Response.json(reply ?? {}, { headers });
     });
     if ("value" in result) return result.value;
     const { code, message } = result;

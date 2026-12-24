@@ -68,6 +68,14 @@ export interface StoredState {
   receivedAt: number;
 }
 
+/** What the trainer's socket receives. The first message to the relay is `{ "token": "..." }`. */
+export type LiveMessage =
+  | { type: "ready"; now: number }
+  | { type: "state"; state: StoredState }
+  | { type: "removed"; participantId: string }
+  | { type: "session"; joining: boolean }
+  | { type: "ended" };
+
 export type ErrorCode =
   | "bad-request"
   | "unauthorised"
