@@ -134,7 +134,11 @@ local function setup(meta)
 	quarto.doc.include_text("in-header", '<script type="application/json" id="checkin-config">' .. json .. "</script>")
 	quarto.doc.add_html_dependency({
 		name = EXTENSION_NAME,
-		scripts = { "checkin.js" },
+		scripts = {
+			-- Quarto moves this script above all others, so that none of them can read a key in the address.
+			{ name = "checkin-head.js", path = "checkin-head.js", attribs = { ["data-relocate-top"] = "true" } },
+			"checkin.js",
+		},
 		stylesheets = { "checkin.css" },
 	})
 	return true

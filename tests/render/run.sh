@@ -46,6 +46,7 @@ render ok 0
 silent
 page_has '<script type="application/json" id="checkin-config">'
 page_has '"relay":"https://checkin.example.workers.dev"'
+page_has 'checkin-head.js'
 page_has '"root":"./"'
 page_has '"expiresAfter":72'
 page_has '"controller":"Example \u003c/script> Training"'
