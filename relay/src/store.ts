@@ -88,13 +88,9 @@ export class SessionStore {
     return row !== null && sameHash(row.trainer_token_hash, tokenHash);
   }
 
-  isParticipant(participantId: string, tokenHash: string): boolean {
-    const row = this.#participant(participantId);
-    return row !== null && sameHash(row.token_hash, tokenHash);
-  }
-
-  has(participantId: string): boolean {
-    return this.#participant(participantId) !== null;
+  /** Null when the participant has no row. */
+  tokenHashOf(participantId: string): string | null {
+    return this.#participant(participantId)?.token_hash ?? null;
   }
 
   putState(participantId: string, tokenHash: string, envelope: Envelope): StoredState {
@@ -136,7 +132,7 @@ export class SessionStore {
     this.#refuseBlocked(participantId);
     const row = this.#participant(participantId);
     if (row === null || !sameHash(row.token_hash, tokenHash)) throw unauthorised();
-    return toState(row).answer;
+    return row.answer === null ? null : JSON.parse(row.answer);
   }
 
   states(): StoredState[] {

@@ -2,7 +2,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { hashToken } from "../../src/shared/crypto";
 import type { Envelope, ErrorCode, LiveMessage, StoredState } from "../../src/shared/protocol";
-import { Refusal, SessionStore, unauthorised } from "./store";
+import { Refusal, sameHash, SessionStore, unauthorised } from "./store";
 
 /** A token, or its hash, in base64url without padding. */
 export const TOKEN = /^[\w-]{43}$/;
@@ -133,9 +133,12 @@ export class Session extends DurableObject<Env> {
     return attempt(() => {
       this.#open();
       const byTrainer = this.#store.isTrainer(tokenHash);
-      // A participant can ask again when the first reply got lost.
-      if (!byTrainer && !this.#store.has(participantId)) return;
-      if (!byTrainer && !this.#store.isParticipant(participantId, tokenHash)) throw unauthorised();
+      if (!byTrainer) {
+        const held = this.#store.tokenHashOf(participantId);
+        // A participant can ask again when the first reply got lost.
+        if (held === null) return;
+        if (!sameHash(held, tokenHash)) throw unauthorised();
+      }
       this.#store.remove(participantId, byTrainer);
       this.#broadcast({ type: "removed", participantId });
     });

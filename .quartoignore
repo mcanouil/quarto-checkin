@@ -25,3 +25,4 @@ vitest.config.ts
 
 # The relay, which a trainer deploys from the repository.
 relay
+benchmarks

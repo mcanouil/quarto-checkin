@@ -5,6 +5,7 @@
 // A later run with the same address uses that session again, and first looks for lost states.
 // The relay cannot read a content, so the run sends random bytes of the size of a 4 KiB state.
 import { readFile, writeFile } from "node:fs/promises";
+import { setTimeout as sleep } from "node:timers/promises";
 import { newToken } from "../src/shared/crypto";
 import { type Envelope, type LiveMessage, PROTOCOL_VERSION, type StoredState } from "../src/shared/protocol";
 import { call, newPerson, openLive, type Person, RelayFailure, startSession } from "../relay/client";
@@ -28,7 +29,6 @@ if (typeof base !== "string" || !URL.canParse(base) || !secret) {
   process.exit(2);
 }
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const random = (bytes: number) => Buffer.from(crypto.getRandomValues(new Uint8Array(bytes))).toString("base64url");
 const save = (saved: Saved) => writeFile(STATE_FILE, JSON.stringify(saved), { mode: 0o600 });
 
