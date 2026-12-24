@@ -60,6 +60,14 @@ export interface Envelope {
   ciphertext: string;
 }
 
+/** What the relay holds for one participant. `receivedAt` is the time of the last state, on its clock. */
+export interface StoredState {
+  participantId: string;
+  envelope: Envelope;
+  answer: Envelope | null;
+  receivedAt: number;
+}
+
 export type ErrorCode =
   | "bad-request"
   | "unauthorised"

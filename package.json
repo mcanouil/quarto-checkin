@@ -10,7 +10,9 @@
     "build": "node build.mjs",
     "test": "vitest run",
     "test:render": "./tests/render/run.sh",
-    "test:browser": "playwright test"
+    "test:browser": "playwright test",
+    "test:relay": "vitest run --config relay/vitest.config.ts",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p relay"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
@@ -20,6 +22,10 @@
     "vitest": "^5.1.2"
   },
   "allowScripts": {
-    "esbuild@0.28.2": true
-  }
+    "esbuild@0.28.2": true,
+    "workerd": false
+  },
+  "workspaces": [
+    "relay"
+  ]
 }

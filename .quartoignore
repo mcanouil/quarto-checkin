@@ -22,3 +22,6 @@ package-lock.json
 playwright.config.ts
 tsconfig.json
 vitest.config.ts
+
+# The relay, which a trainer deploys from the repository.
+relay
