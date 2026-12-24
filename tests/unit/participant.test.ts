@@ -73,6 +73,8 @@ describe("before joining", () => {
     expect([...relay.calls].sort()).toEqual(["info", "session"]);
     expect(participant.view).toEqual({
       status: "invited",
+      joined: false,
+      paused: false,
       name: "",
       help: "none",
       messages: [],
@@ -550,6 +552,8 @@ describe("the end", () => {
     await settle();
     expect(participant.view).toEqual({
       status,
+      joined: false,
+      paused: false,
       name: "",
       help: "none",
       messages: [],

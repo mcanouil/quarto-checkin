@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
+import { later, refuseStorage } from "./helpers";
 import { newSession, RELAY } from "./trainer";
 
 type Session = Awaited<ReturnType<typeof newSession>>;
@@ -31,11 +32,7 @@ async function join(page: Page, name = "Ada") {
 
 /** Lets the time of the page pass until the trainer reads this state. */
 async function expectState(page: Page, expected: Record<string, unknown>) {
-  await expect
-    .poll(async () => {
-      await page.clock.runFor(2000);
-      return session.states();
-    })
+  await later(page, 2000, () => session.states())
     .toEqual([expect.objectContaining(expected)]);
 }
 
@@ -88,11 +85,7 @@ test("the help button and the closed button say the same", async ({ page }) => {
   await expectState(page, { help: expect.anything() });
   const [state] = await session.states();
   await session.answer({ helpId: state!.help!.id, helpStatus: "seen", messagesSeen: [] });
-  await expect
-    .poll(async () => {
-      await page.clock.runFor(5000);
-      return launcher(page).textContent();
-    })
+  await later(page, 5000, () => launcher(page).textContent())
     .toContain("The trainer has seen your request");
   await expect(panel(page).getByRole("button", { name: "The trainer has seen your request" })).toBeVisible();
   await click(page, "Cancel request");
@@ -109,11 +102,7 @@ test("a message shows Sent, then Seen, and can be deleted", async ({ page }) => 
   await expectState(page, { messages: [expect.objectContaining({ text: "It fails" })] });
   const [state] = await session.states();
   await session.answer({ helpId: null, helpStatus: null, messagesSeen: [state!.messages[0]!.id] });
-  await expect
-    .poll(async () => {
-      await page.clock.runFor(5000);
-      return item.textContent();
-    })
+  await later(page, 5000, () => item.textContent())
     .toContain("Seen");
   await item.getByRole("button", { name: "Delete" }).click();
   await expect(item).toHaveCount(0);
@@ -148,13 +137,7 @@ test("a state that is too large is refused, and the text stays", async ({ page }
 });
 
 test("with storage refused, the panel says why, and offers no Join", async ({ page }) => {
-  await page.addInitScript(() => {
-    Object.defineProperty(window, "indexedDB", {
-      get() {
-        throw new DOMException("refused", "SecurityError");
-      },
-    });
-  });
+  await refuseStorage(page);
   await open(page);
   await expect(panel(page)).toContainText("Your browser does not let this site store data");
   await expect(panel(page).getByRole("button", { name: "Join", exact: true })).toBeHidden();
@@ -199,11 +182,7 @@ test("paused, offline and over each have their own text", async ({ context, page
   await expect(panel(page)).toContainText("Offline. Your changes wait in this browser");
   await context.unroute(`${RELAY}/**`);
   await session.end();
-  await expect
-    .poll(async () => {
-      await page.clock.runFor(20_000);
-      return panel(page).textContent();
-    })
+  await later(page, 20_000, () => panel(page).textContent())
     .toContain("The session is over");
   await click(page, "Dismiss");
   await expect(launcher(page)).toBeHidden();
@@ -311,4 +290,27 @@ test("a new status is announced once", async ({ page }) => {
   expect(await page.evaluate(() => (window as unknown as { announced: string[] }).announced)).toEqual([
     "Waiting for the trainer",
   ]);
+});
+
+test("a message that becomes seen keeps the focus on its Delete button", async ({ page }) => {
+  await join(page);
+  await field(page, "Message to the trainer").fill("It fails");
+  await click(page, "Send");
+  await expectState(page, { messages: [expect.objectContaining({ text: "It fails" })] });
+  const remove = panel(page).getByRole("button", { name: "Delete" });
+  await remove.focus();
+  const [state] = await session.states();
+  await session.answer({ helpId: null, helpStatus: null, messagesSeen: [state!.messages[0]!.id] });
+  await later(page, 5000, () => panel(page).getByRole("listitem").textContent())
+    .toContain("Seen");
+  await expect(remove).toBeFocused();
+});
+
+test("dismissing an ended session does not announce Sharing", async ({ page }) => {
+  await join(page);
+  await session.end();
+  await click(page, "I need help");
+  await expect(panel(page)).toContainText("The session is over");
+  await click(page, "Dismiss");
+  await expect(page.locator(".checkin-ui [role=status]")).toHaveText("");
 });

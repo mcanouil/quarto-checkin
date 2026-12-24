@@ -1,6 +1,7 @@
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 import type { CheckinApi } from "../../src/browser/main";
 import type { Participant } from "../../src/browser/participant";
+import { refuseStorage } from "./helpers";
 import { newSession, RELAY } from "./trainer";
 
 type Session = Awaited<ReturnType<typeof newSession>>;
@@ -141,13 +142,7 @@ test("leaving removes the row", async ({ page }) => {
 });
 
 test("there is no engine when the browser refuses to store", async ({ page }) => {
-  await page.addInitScript(() => {
-    Object.defineProperty(window, "indexedDB", {
-      get() {
-        throw new DOMException("refused", "SecurityError");
-      },
-    });
-  });
+  await refuseStorage(page);
   await page.goto(session.joinLink("/setup.html"));
   const participant = await page.evaluate(
     () => (window as unknown as { quartoCheckin: CheckinApi }).quartoCheckin.participant,

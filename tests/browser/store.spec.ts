@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { refuseStorage } from "./helpers";
 import { bundle } from "./bundle";
 
 type Modules = typeof import("../../src/browser/store") & typeof import("../../src/shared/crypto");
@@ -151,13 +152,7 @@ test("asking to keep the data gives an answer", async ({ page, browserName }) =>
 });
 
 test("there is no store when IndexedDB cannot be reached", async ({ page }) => {
-  await page.addInitScript(() => {
-    Object.defineProperty(window, "indexedDB", {
-      get() {
-        throw new DOMException("refused", "SecurityError");
-      },
-    });
-  });
+  await refuseStorage(page);
   await visit(page);
   expect(await page.evaluate(() => (window as unknown as TestWindow).checkinTest.openStore("a"))).toBeNull();
 });

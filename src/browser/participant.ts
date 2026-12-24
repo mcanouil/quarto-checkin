@@ -45,6 +45,9 @@ export type Status = "none" | "invited" | "sharing" | "paused" | "offline" | "ov
 
 export interface View {
   status: Status;
+  /** Also true while `status` is offline, which hides whether sharing is paused. */
+  joined: boolean;
+  paused: boolean;
   name: string;
   help: "none" | "waiting" | "seen";
   messages: (Message & { seen: boolean })[];
@@ -132,9 +135,23 @@ function isSession(saved: Saved | undefined): saved is Session {
 const hasJoined = (saved: Saved | undefined): saved is Session & { phase: "joined" } =>
   isSession(saved) && saved.phase === "joined";
 
+export const NO_VIEW: View = {
+  status: "none",
+  joined: false,
+  paused: false,
+  name: "",
+  help: "none",
+  messages: [],
+  expiresAt: null,
+  region: null,
+  joining: false,
+};
+
+export const fitsLength = (text: string, longest: number) => text !== "" && text.length <= longest;
+
 function checkLength(value: string, longest: number, what: string): string {
   const text = value.trim();
-  if (text === "" || text.length > longest) throw new RangeError(`${what} must have 1 to ${longest} characters.`);
+  if (!fitsLength(text, longest)) throw new RangeError(`${what} must have 1 to ${longest} characters.`);
   return text;
 }
 
@@ -227,14 +244,16 @@ export async function startParticipant(a: {
     if (!isSession(session) || (wanted !== null && session.phase === "invited")) {
       const phase = session?.phase ?? "none";
       const status = wanted !== null || phase === "link" ? "offline" : (phase as "none" | "over" | "removed");
-      return { status, name: "", help: "none", messages: [], expiresAt: null, region: null, joining: false };
+      return { ...NO_VIEW, status };
     }
     const { phase, expiresAt, region, joining, paused, help, helpSeen, messagesSeen } = session;
     if (phase === "invited") {
-      return { status: "invited", name: "", help: "none", messages: [], expiresAt, region, joining };
+      return { ...NO_VIEW, status: "invited", expiresAt, region, joining };
     }
     return {
       status: offline ? "offline" : paused ? "paused" : "sharing",
+      joined: true,
+      paused,
       name: session.name,
       help: help === null ? "none" : helpSeen ? "seen" : "waiting",
       messages: session.messages.map((message) => ({ ...message, seen: messagesSeen.includes(message.id) })),

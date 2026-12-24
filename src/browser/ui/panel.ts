@@ -2,20 +2,10 @@
 import { SealError } from "../../shared/crypto";
 import { LIMITS } from "../../shared/protocol";
 import type { CheckinConfig } from "../config";
-import type { Participant, View } from "../participant";
+import { fitsLength, NO_VIEW, type Participant, type View } from "../participant";
 import { RelayFailure } from "../relay-client";
 import { noticeContent } from "./notice";
 import { button, formatDate, h, translator } from "./text";
-
-const NOTHING: View = {
-  status: "none",
-  name: "",
-  help: "none",
-  messages: [],
-  expiresAt: null,
-  region: null,
-  joining: false,
-};
 
 export function mountPanel(a: {
   participant: Participant | null;
@@ -29,7 +19,7 @@ export function mountPanel(a: {
   const { participant, config } = a;
   const t = translator(config.text);
   const failure = a.storageRefused ? t("no-storage") : a.error;
-  const view = () => participant?.view ?? NOTHING;
+  const view = () => participant?.view ?? NO_VIEW;
 
   // The frame.
 
@@ -88,7 +78,7 @@ export function mountPanel(a: {
 
   function checkedName(input: HTMLInputElement, error: HTMLElement): string | null {
     const name = input.value.trim();
-    if (name !== "" && name.length <= LIMITS.name) return name;
+    if (fitsLength(name, LIMITS.name)) return name;
     fail(error, t("name-error"), input);
     input.focus();
     return null;
@@ -119,7 +109,6 @@ export function mountPanel(a: {
 
   // After joining.
 
-  const sharing = h("p", { class: "checkin-state" });
   const rename = nameInput();
   const renameError = errorText();
   const renameForm = form(
@@ -160,7 +149,7 @@ export function mountPanel(a: {
   const messageForm = form(
     () => void sendMessage(),
     field(t("message"), message, messageError),
-    h("p", { class: "checkin-hint" }, t("no-passwords")),
+    h("p", {}, t("no-passwords")),
     h("button", { type: "submit", class: "checkin-button" }, t("send")),
     messageError,
   );
@@ -171,11 +160,11 @@ export function mountPanel(a: {
     h("a", { href: address, download: "checkin-data.json" }).click();
     setTimeout(() => URL.revokeObjectURL(address));
   });
-  const myData = h("div", {}, data, download);
+  const myData = h("div", { id: "checkin-data" }, data, download);
   myData.hidden = true;
 
   const pause = button("", () => {
-    void attempt(generalError, () => participant!.setPaused(pause.dataset.paused !== "true"));
+    void attempt(generalError, () => participant!.setPaused(!view().paused));
   });
   const showData = button(t("my-data"), () => {
     myData.hidden = !myData.hidden;
@@ -183,6 +172,7 @@ export function mountPanel(a: {
     render();
   });
   showData.setAttribute("aria-expanded", "false");
+  showData.setAttribute("aria-controls", myData.id);
   const generalError = errorText();
   const controls = h("div", { class: "checkin-actions" });
   const confirmLeave = h("div", { role: "group", "aria-labelledby": "checkin-leave-question" });
@@ -210,7 +200,6 @@ export function mountPanel(a: {
   const joined = h(
     "div",
     {},
-    sharing,
     renameForm,
     h("div", { class: "checkin-actions" }, help, cancelHelp),
     helpError,
@@ -251,10 +240,10 @@ export function mountPanel(a: {
   // Showing the view.
 
   let shownName = "";
-  let shownMessages = "";
+  const items = new Map<string, { item: HTMLElement; seen: HTMLElement }>();
   let shownFacts = "";
 
-  /** The status in a few words, for the closed button and for screen readers. */
+  /** The status in a few words, for the closed button and for screen readers. Empty when there is nothing to tell. */
   function summary({ status, help }: View): string {
     if (status === "over" || status === "removed" || status === "offline") return t(`short-${status}`);
     if (help !== "none") return t(`help-${help}`);
@@ -265,31 +254,33 @@ export function mountPanel(a: {
     announcer.textContent = text;
   }
 
+  /** Elements stay while their message does, so that the focus stays on its button. */
   function showMessages({ messages }: View) {
-    const next = JSON.stringify(messages);
-    if (next === shownMessages) return;
-    shownMessages = next;
-    list.replaceChildren(
-      ...messages.map(({ id, text, seen }) =>
-        h(
-          "li",
-          {},
-          h("span", { class: "checkin-hint" }, t(seen ? "seen" : "sent")),
-          h("span", { class: "checkin-message" }, text),
-          button(t("delete"), () => {
-            message.focus();
-            void attempt(messageError, () => participant!.deleteMessage(id));
-          }),
-        ),
-      ),
-    );
+    for (const [id, { item }] of items) {
+      if (messages.some((message) => message.id === id)) continue;
+      item.remove();
+      items.delete(id);
+    }
+    for (const { id, text, seen } of messages) {
+      let shown = items.get(id);
+      if (!shown) {
+        const state = h("span");
+        const remove = button(t("delete"), () => {
+          message.focus();
+          void attempt(messageError, () => participant!.deleteMessage(id));
+        });
+        shown = { item: h("li", {}, state, h("span", { class: "checkin-message" }, text), remove), seen: state };
+        items.set(id, shown);
+        list.append(shown.item);
+      }
+      shown.seen.textContent = t(seen ? "seen" : "sent");
+    }
   }
 
   function render() {
     const current = view();
-    const { status, expiresAt, region, joining } = current;
+    const { status, joined: isJoined, expiresAt, region, joining } = current;
     const inPanel = panel.contains(document.activeElement);
-    const isJoined = (status === "sharing" || status === "paused" || status === "offline") && current.name !== "";
 
     launcher.hidden = status === "none" && !failure;
     const short = summary(current);
@@ -299,39 +290,29 @@ export function mountPanel(a: {
     invited.hidden = status !== "invited";
     joined.hidden = !isJoined;
     dismiss.hidden = status !== "over" && status !== "removed";
-    state.textContent =
-      failure ??
-      (status === "over" || status === "removed"
-        ? t(`state-${status}`)
-        : status === "offline"
-          ? t(isJoined ? "state-offline" : "state-unreachable")
-          : status === "paused"
-            ? t("state-paused")
-            : "");
+    const quiet = status === "none" || status === "invited";
+    const told = status === "offline" && !isJoined ? "unreachable" : status;
+    state.textContent = failure ?? (quiet ? "" : t(`state-${told}`));
     state.hidden = state.textContent === "";
 
     const facts = expiresAt === null ? "" : JSON.stringify([expiresAt, region]);
     if (facts !== shownFacts) {
       shownFacts = facts;
       notice.replaceChildren(...(expiresAt === null ? [] : [noticeContent(config, { region, expiresAt })]));
+      if (expiresAt !== null) deadline.textContent = t("deleted-on", { date: formatDate(expiresAt) });
     }
     details.hidden = facts === "";
     if (facts === "") notice.hidden = true;
-    if (expiresAt !== null) deadline.textContent = t("deleted-on", { date: formatDate(expiresAt) });
     joinForm.hidden = !joining;
     closed.hidden = joining;
 
     if (isJoined) {
       // A name that is being typed stays.
       if (current.name !== shownName) rename.value = shownName = current.name;
-      sharing.textContent = status === "sharing" ? t("state-sharing") : "";
       help.textContent = current.help === "none" ? t("help") : t(`help-${current.help}`);
       help.setAttribute("aria-disabled", String(current.help !== "none"));
       cancelHelp.hidden = current.help === "none";
-      // Offline hides whether sharing is paused, so the state to send tells.
-      const paused = participant!.data().paused;
-      pause.dataset.paused = String(paused);
-      pause.textContent = t(paused ? "resume" : "pause");
+      pause.textContent = t(current.paused ? "resume" : "pause");
       showMessages(current);
       if (!myData.hidden) data.textContent = JSON.stringify(participant!.data(), null, 2);
     } else {
@@ -365,11 +346,10 @@ export function mountPanel(a: {
   });
 
   let last = view();
+  const seenCount = ({ messages }: View) => messages.filter((message) => message.seen).length;
   participant?.onChange((next) => {
-    const seen = next.messages.filter((message) => message.seen).length;
-    const before = last.messages.filter((message) => message.seen).length;
-    if (summary(next) !== summary(last)) announce(summary(next) || t("state-sharing"));
-    else if (seen > before) announce(t("message-seen"));
+    if (summary(next) !== summary(last)) announce(summary(next) || (next.status === "sharing" ? t("state-sharing") : ""));
+    else if (seenCount(next) > seenCount(last)) announce(t("message-seen"));
     last = next;
     render();
   });
