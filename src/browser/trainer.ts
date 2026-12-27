@@ -1,0 +1,299 @@
+// The engine of the trainer: it starts and ends a session, and holds the only key that reads everything.
+import {
+  exportPrivate,
+  hashToken,
+  idOf,
+  importPrivate,
+  newKeyPair,
+  publicKeyText,
+  trainerToken,
+} from "../shared/crypto";
+import type { Clock } from "./clock";
+import type { CheckinConfig } from "./config";
+import type { Link } from "./head";
+import { followSession, isOver, type LiveSession, type Person, type SessionKeys } from "./live-session";
+import { type RelayClient, RelayFailure } from "./relay-client";
+import type { Store } from "./store";
+
+export type { Person } from "./live-session";
+
+const RECORD = "trainer";
+const SECRET = "owner-secret";
+const DEFAULT_HOURS = 72;
+
+export interface TrainerView {
+  /** `polling` is also the status until the socket is open. `offline` covers every load that fails. */
+  status: "none" | "live" | "polling" | "offline" | "over";
+  people: Person[];
+  /** The participants whose latest state cannot be read. */
+  unreadable: number;
+  joining: boolean;
+  expiresAt: number | null;
+  /** Whether `start` works without typing the owner secret. */
+  secretKept: boolean;
+}
+
+/** Each action rejects with a RelayFailure if the relay did not take it, and then changes nothing. */
+export interface Trainer {
+  readonly view: TrainerView;
+  onChange(listener: (view: TrainerView) => void): () => void;
+  /** The time on the clock of the relay, for the times of the view. */
+  now(): number;
+  /** Without a secret, it uses the one that this browser keeps. The trainer link is never available again. */
+  start(ownerSecret?: string): Promise<{ joinLink: string; trainerLink: string }>;
+  joinLink(): string;
+  markSeen(personId: string): Promise<void>;
+  markDone(personId: string): Promise<void>;
+  /** Without an ID, it marks the messages of all people. */
+  markMessagesSeen(personId?: string): Promise<void>;
+  remove(personId: string): Promise<void>;
+  setJoining(open: boolean): Promise<void>;
+  /** Deletes everything on the relay, then the keys in this browser. */
+  end(): Promise<void>;
+  forgetSecret(): Promise<void>;
+}
+
+/** Rejects if the trainer link cannot be opened. The message says what to do. */
+export async function startTrainer(a: {
+  config: CheckinConfig;
+  link: Link;
+  store: Store;
+  relay: RelayClient;
+  clock: Clock;
+  pageUrl: URL;
+}): Promise<Trainer> {
+  const { config, store, relay, clock, pageUrl } = a;
+  const listeners = new Set<(view: TrainerView) => void>();
+  let active: LiveSession | null = null;
+  let over = false;
+  let secretKept = (await store.get<string>(SECRET)) !== undefined;
+  let starting: ReturnType<Trainer["start"]> | null = null;
+
+  function viewOf(): TrainerView {
+    const nothing = { people: [], unreadable: 0, joining: false, expiresAt: null };
+    return { ...(active?.view() ?? { status: over ? "over" : "none", ...nothing }), secretKept };
+  }
+
+  let view = viewOf();
+
+  function show(): void {
+    const next = viewOf();
+    if (JSON.stringify(next) === JSON.stringify(view)) return;
+    view = next;
+    for (const listener of listeners) listener(view);
+  }
+
+  function current(): LiveSession {
+    if (active === null) throw new Error("Start a session first.");
+    return active;
+  }
+
+  function close(): void {
+    active?.stop();
+    active = null;
+    over = true;
+    show();
+  }
+
+  const isOf = (sessionId: string, saved: SessionKeys | undefined): saved is SessionKeys =>
+    saved?.sessionId === sessionId;
+
+  async function deleteKeys(sessionId: string): Promise<void> {
+    await store.update<SessionKeys>(RECORD, (saved) => (isOf(sessionId, saved) ? undefined : saved));
+  }
+
+  async function follow(keys: SessionKeys): Promise<void> {
+    const { sessionId } = keys;
+    if (active?.sessionId === sessionId) return;
+    active?.stop();
+    over = false;
+    const session = followSession({
+      keys,
+      relay,
+      clock,
+      changed: show,
+      async over() {
+        await deleteKeys(sessionId);
+        if (active === session) close();
+      },
+      async read(seqs) {
+        await store.update<SessionKeys>(RECORD, (saved) => {
+          if (!isOf(sessionId, saved)) return saved;
+          const highest = { ...saved.seqs };
+          for (const [id, seq] of Object.entries(seqs)) highest[id] = Math.max(seq, highest[id] ?? seq);
+          return { ...saved, seqs: highest };
+        });
+      },
+    });
+    active = session;
+    await session.open();
+    show();
+  }
+
+  // The links.
+
+  function joinLinkOf(sessionId: string): string {
+    const url = new URL(config.root, pageUrl);
+    url.hash = `checkin=${sessionId}`;
+    return url.href;
+  }
+
+  function trainerLinkOf(sessionId: string, scalar: string): string {
+    const url = new URL(pageUrl);
+    url.hash = `checkin-trainer=${sessionId}.${scalar}`;
+    return url.href;
+  }
+
+  /** Gives null when the session of the link is over. */
+  async function openLink(sessionId: string, scalar: string): Promise<SessionKeys | null> {
+    let found: Awaited<ReturnType<RelayClient["session"]>>;
+    try {
+      found = await relay.session(sessionId);
+    } catch (error) {
+      if (isOver(error)) return null;
+      const { code } = error as RelayFailure;
+      throw new RelayFailure(code, "checkin: the relay did not answer. Open the trainer link again.");
+    }
+    const { publicKey, expiresAt } = found;
+    try {
+      // Without this, a relay could give the key of another session.
+      if ((await idOf(publicKey)) !== sessionId) throw new Error("The key is not the one of the session.");
+      const privateKey = await importPrivate(scalar, publicKey);
+      return { sessionId, publicKey, privateKey, token: await trainerToken(scalar, sessionId), expiresAt, seqs: {} };
+    } catch {
+      throw new Error("checkin: the trainer link does not match the session. Copy the whole link again.");
+    }
+  }
+
+  /** The key of a session that still runs can be the only copy, so nothing replaces it. */
+  async function refuseToReplace({ sessionId }: SessionKeys): Promise<void> {
+    try {
+      await relay.session(sessionId);
+    } catch (error) {
+      if (isOver(error)) return deleteKeys(sessionId);
+    }
+    throw new Error(
+      "checkin: this browser holds another session. End it first, or open the trainer link in another browser.",
+    );
+  }
+
+  // The actions.
+
+  async function start(typed: string | undefined): ReturnType<Trainer["start"]> {
+    if ((await store.get(RECORD)) !== undefined) throw new Error("End the current session first.");
+    const kept = await store.get<string>(SECRET);
+    const secret = typed?.trim() || kept;
+    if (!secret) throw new Error("Type the owner secret first.");
+
+    const pair = await newKeyPair(true);
+    const publicKey = await publicKeyText(pair.publicKey);
+    const scalar = await exportPrivate(pair.privateKey);
+    const sessionId = await idOf(publicKey);
+    const token = await trainerToken(scalar, sessionId);
+    const privateKey = await importPrivate(scalar, publicKey);
+
+    let expiresAt: number;
+    try {
+      const trainerTokenHash = await hashToken(token);
+      const expiresAfter = config.expiresAfter ?? DEFAULT_HOURS;
+      ({ expiresAt } = await relay.createSession(secret, { publicKey, trainerTokenHash, expiresAfter }));
+    } catch (error) {
+      if (secret === kept && error instanceof RelayFailure && error.code === "unauthorised") await forgetSecret();
+      throw error;
+    }
+
+    const keys: SessionKeys = { sessionId, publicKey, privateKey, token, expiresAt, seqs: {} };
+    const saved = await store.update<SessionKeys>(RECORD, (other) => other ?? keys);
+    if (!isOf(sessionId, saved)) {
+      await relay.endSession(sessionId, token);
+      throw new Error("Another tab has started a session. End it first.");
+    }
+    // Not awaited: in Firefox, it waits for the answer of the person.
+    void store.persist();
+    await store.update<string>(SECRET, () => secret);
+    secretKept = true;
+    await follow(keys);
+    return { joinLink: joinLinkOf(sessionId), trainerLink: trainerLinkOf(sessionId, scalar) };
+  }
+
+  async function forgetSecret(): Promise<void> {
+    await store.update(SECRET, () => undefined);
+    secretKept = false;
+    show();
+  }
+
+  async function refresh(): Promise<void> {
+    secretKept = (await store.get<string>(SECRET)) !== undefined;
+    const saved = await store.get<SessionKeys>(RECORD);
+    if (active !== null && !isOf(active.sessionId, saved)) close();
+    if (saved) await follow(saved);
+    show();
+  }
+
+  const trainer: Trainer = {
+    get view() {
+      return view;
+    },
+
+    onChange(listener) {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+
+    now: () => active?.now() ?? clock.now(),
+
+    start(ownerSecret) {
+      starting ??= start(ownerSecret).finally(() => {
+        starting = null;
+      });
+      return starting;
+    },
+
+    joinLink: () => joinLinkOf(current().sessionId),
+    markSeen: async (id) => current().markSeen(id),
+    markDone: async (id) => current().markDone(id),
+    markMessagesSeen: async (id) =>
+      id === undefined ? current().markAllMessagesSeen() : current().markMessagesSeen(id),
+    remove: async (id) => current().remove(id),
+    setJoining: async (open) => current().setJoining(open),
+
+    async end() {
+      const { sessionId } = current();
+      const saved = await store.get<SessionKeys>(RECORD);
+      if (isOf(sessionId, saved)) {
+        try {
+          await relay.endSession(sessionId, saved.token);
+        } catch (error) {
+          if (!isOver(error)) {
+            const { code } = error as RelayFailure;
+            throw new RelayFailure(code, "The relay did not confirm the end, so nothing was deleted yet. Try again.");
+          }
+        }
+        await deleteKeys(sessionId);
+      }
+      if (active?.sessionId === sessionId) close();
+    },
+
+    forgetSecret,
+  };
+
+  let saved = await store.get<SessionKeys>(RECORD);
+  if (a.link?.kind === "trainer" && !isOf(a.link.sessionId, saved)) {
+    if (saved) await refuseToReplace(saved);
+    const keys = await openLink(a.link.sessionId, a.link.scalar);
+    if (keys) {
+      saved = await store.update<SessionKeys>(RECORD, (other) => other ?? keys);
+      // Another tab has started a session in the meantime.
+      if (saved && !isOf(keys.sessionId, saved)) await refuseToReplace(saved);
+    } else {
+      saved = undefined;
+      over = true;
+    }
+  }
+  store.watch(() => {
+    refresh().catch((error: unknown) => console.error("checkin: the browser did not read the change.", error));
+  });
+  if (saved) await follow(saved);
+  show();
+  return trainer;
+}
