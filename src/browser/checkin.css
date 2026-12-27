@@ -160,3 +160,133 @@ body:has(.checkin-launcher:not([hidden])):not(:has(#quarto-content)) {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* The page of the trainer. */
+
+.checkin-trainer {
+  overflow-anchor: none;
+  overflow-wrap: break-word;
+}
+
+/* What a person typed can be one long word. */
+.checkin-trainer :is(strong, th[scope="row"], .checkin-message) {
+  overflow-wrap: anywhere;
+}
+
+.checkin-trainer h2 {
+  font-size: 1.2rem;
+}
+
+.checkin-trainer .checkin-actions > span {
+  display: inline-flex;
+}
+
+.checkin-trainer input[type="text"],
+.checkin-trainer input[type="password"] {
+  max-width: 32rem;
+}
+
+.checkin-trainer select {
+  min-height: 2rem;
+  margin-left: 0.5rem;
+  border: 1px solid var(--bs-border-color, GrayText);
+  border-radius: 0.25rem;
+  background: var(--bs-body-bg, Field);
+  color: inherit;
+}
+
+.checkin-qr {
+  display: block;
+  width: min(16rem, 100%);
+  margin-bottom: 1rem;
+}
+
+.checkin-requests {
+  list-style: none;
+  padding: 0;
+}
+
+.checkin-requests li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  align-items: baseline;
+  border-left: 0.25rem solid currentColor;
+  margin-bottom: 0.5rem;
+  padding-left: 0.75rem;
+}
+
+.checkin-requests .checkin-message {
+  min-width: 10rem;
+}
+
+.checkin-requests .checkin-actions {
+  margin: 0;
+}
+
+.checkin-people {
+  width: 100%;
+}
+
+.checkin-people th,
+.checkin-people td {
+  padding: 0.25rem 0.5rem;
+  border-bottom: 1px solid var(--bs-border-color, GrayText);
+  vertical-align: middle;
+}
+
+.checkin-people .checkin-button {
+  white-space: nowrap;
+}
+
+.checkin-people td span {
+  display: inline-block;
+}
+
+.checkin-people progress {
+  width: 4rem;
+  margin-right: 0.5rem;
+}
+
+.checkin-trainer .checkin-messages li {
+  display: block;
+  margin-bottom: 0.75rem;
+}
+
+.checkin-trainer .checkin-messages .checkin-message {
+  display: block;
+}
+
+@media (max-width: 700px) {
+  .checkin-people,
+  .checkin-people tbody,
+  .checkin-people tr,
+  .checkin-people th,
+  .checkin-people td {
+    display: block;
+  }
+
+  /* The column names stay for screen readers. */
+  .checkin-people thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .checkin-people tr {
+    border-bottom: 2px solid var(--bs-border-color, GrayText);
+    padding-block: 0.5rem;
+  }
+
+  .checkin-people th,
+  .checkin-people td {
+    border: 0;
+    padding-block: 0.125rem;
+  }
+
+  .checkin-people td[data-label]::before {
+    content: attr(data-label) ": ";
+  }
+}

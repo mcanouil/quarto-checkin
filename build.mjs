@@ -5,6 +5,7 @@ await build({
   entryPoints: [
     { in: "src/browser/head.ts", out: "checkin-head" },
     { in: "src/browser/main.ts", out: "checkin" },
+    { in: "src/browser/ui/trainer-page.ts", out: "checkin-trainer" },
     { in: "src/browser/checkin.css", out: "checkin" },
   ],
   outdir: "_extensions/checkin",

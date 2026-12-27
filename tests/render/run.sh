@@ -111,6 +111,19 @@ says 'privacy.controller'
 says 'privacy.contact'
 says 'privacy.legal-basis'
 
+# The page of the trainer gets its script only there, and leaves no trace without a relay.
+render trainer 0
+silent
+page_has 'checkin-trainer.js'
+page_has 'class="checkin-trainer"'
+for fixture in trainer-off trainer-slides; do
+	render "${fixture}" 0
+	silent
+	page_lacks 'checkin-trainer'
+done
+render ok 0
+page_lacks 'checkin-trainer'
+
 # A page below the root of a website points back to it.
 mkdir -p site/pages
 cp -R _extensions site/

@@ -1,7 +1,17 @@
 // A trainer without a page: it starts a session on the local relay and reads what arrives.
 import { readFileSync } from "node:fs";
 import { call, newPerson, startSession } from "../../relay/client";
-import { open, parseState, seal, sharedKey } from "../../src/shared/crypto";
+import {
+  exportPrivate,
+  idOf,
+  newKeyPair,
+  open,
+  parseState,
+  publicKeyText,
+  seal,
+  sharedKey,
+  trainerToken,
+} from "../../src/shared/crypto";
 import type { Answer, ParticipantState, StoredState } from "../../src/shared/protocol";
 
 export const RELAY = "http://localhost:8787";
@@ -50,6 +60,50 @@ export async function newSession() {
 
     async end(): Promise<void> {
       await call(RELAY, "DELETE", address, token);
+    },
+  };
+}
+
+/** A session whose trainer link a page can open, with participants who have no page. */
+export async function newLinkedSession() {
+  const keys = await newKeyPair(true);
+  const publicKey = await publicKeyText(keys.publicKey);
+  const scalar = await exportPrivate(keys.privateKey);
+  const sessionId = await idOf(publicKey);
+  const token = await trainerToken(scalar, sessionId);
+  await startSession(RELAY, ownerSecret(), publicKey, token);
+
+  return {
+    trainerLink: (path: string) => `${path}#checkin-trainer=${sessionId}.${scalar}`,
+
+    /** Adds one participant. The function that it returns sends their next state. */
+    async add(state: Partial<ParticipantState> & { name: string }) {
+      const person = await newPerson();
+      const direction = "to-trainer";
+      const key = await sharedKey(person.keys.privateKey, publicKey, sessionId, direction);
+      let seq = 0;
+      const send = async (content: ParticipantState) => {
+        const envelope = await seal(key, {
+          sessionId,
+          participantId: person.id,
+          publicKey: person.publicKey,
+          seq: ++seq,
+          direction,
+          content,
+        });
+        await call(RELAY, "PUT", `/v1/sessions/${sessionId}/participants/${person.id}`, person.token, envelope);
+      };
+      const first: ParticipantState = {
+        sentAt: Date.now(),
+        paused: false,
+        place: null,
+        progress: null,
+        help: null,
+        messages: [],
+        ...state,
+      };
+      await send(first);
+      return (next: Partial<ParticipantState>) => send({ ...first, sentAt: Date.now(), ...next });
     },
   };
 }

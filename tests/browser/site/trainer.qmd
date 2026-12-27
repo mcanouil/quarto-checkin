@@ -1,0 +1,6 @@
+---
+title: Trainer
+---
+
+::: {.checkin-trainer}
+:::

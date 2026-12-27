@@ -92,6 +92,12 @@ local function check_list(div)
 	return div:walk({ BulletList = tickable, OrderedList = tickable })
 end
 
+--- @param div pandoc.Div
+--- @return boolean Whether the page of the trainer goes here
+local function is_trainer(div)
+	return div.classes:includes("checkin-trainer")
+end
+
 --- @return boolean Whether the output is an HTML page, and not slides
 local function is_page()
 	if not quarto.doc.is_format("html:js") then
@@ -145,12 +151,27 @@ local function setup(meta)
 end
 
 --- @param doc pandoc.Pandoc
---- @return pandoc.Pandoc|nil
+--- @return pandoc.Pandoc
 local function run(doc)
 	if not setup(doc.meta) then
-		return nil
+		-- Nothing can fill the page of the trainer here.
+		return doc:walk({
+			Div = function(div)
+				return is_trainer(div) and {} or nil
+			end,
+		})
 	end
-	return doc:walk({ Div = check_list })
+	local trainer = false
+	local result = doc:walk({
+		Div = function(div)
+			trainer = trainer or is_trainer(div)
+			return check_list(div)
+		end,
+	})
+	if trainer then
+		quarto.doc.add_html_dependency({ name = "checkin-trainer", scripts = { "checkin-trainer.js" } })
+	end
+	return result
 end
 
 return { { Pandoc = run } }

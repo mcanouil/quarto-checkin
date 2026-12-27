@@ -52,6 +52,8 @@ const invited = link?.kind === "join";
 
 /** Without a participant, there is a button only for the person who opened a join link. */
 function mount(participant: Participant | null, error?: string): void {
+  // The page of the trainer shows no panel.
+  if (document.querySelector(".checkin-trainer")) return;
   if (participant === null && !invited) return;
   const storageRefused = participant === null && error === undefined;
   mountPanel({ participant, config: readConfig(), storageRefused, error, open: invited });
