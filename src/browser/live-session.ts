@@ -17,6 +17,8 @@ export interface Person {
   state: ParticipantState;
   helpStatus: "none" | "waiting" | "seen";
   helpSince: number | null;
+  /** When each message of the state was sent, by its ID. */
+  messageTimes: Record<string, number>;
   lastChange: number;
   quiet: boolean;
   /** The IDs of the messages that the trainer has not marked as seen. */
@@ -321,7 +323,6 @@ export function followSession(a: {
   return {
     sessionId,
     now,
-    load,
 
     /** Resolves after the first load, whether the relay answers or not. */
     open(): Promise<void> {
@@ -340,7 +341,7 @@ export function followSession(a: {
         const { state, receivedAt } = row;
         if (!state) return [];
         const helpStatus = helpStatusOf(row);
-        const corrected = state.help && state.help.openedAt + receivedAt - state.sentAt;
+        const onRelayClock = (time: number) => Math.min(time + receivedAt - state.sentAt, receivedAt);
         return [
           {
             id,
@@ -348,7 +349,8 @@ export function followSession(a: {
             tag: null,
             state,
             helpStatus,
-            helpSince: helpStatus === "none" || corrected === null ? null : Math.min(corrected, receivedAt),
+            helpSince: helpStatus === "none" ? null : onRelayClock(state.help!.openedAt),
+            messageTimes: Object.fromEntries(state.messages.map((m) => [m.id, onRelayClock(m.sentAt)])),
             lastChange: receivedAt,
             quiet: !state.paused && now() >= quietFrom(row),
             newMessages: newMessagesOf(row),

@@ -2,9 +2,16 @@ import { beforeEach, describe, expect, test } from "vitest";
 import type { CheckinConfig } from "../../src/browser/config";
 import type { Link } from "../../src/browser/head";
 import { startTrainer, type Trainer } from "../../src/browser/trainer";
-import type { RelayClient } from "../../src/browser/relay-client";
 import { hashToken, trainerToken } from "../../src/shared/crypto";
-import { FakeBrowser, FakeClock, FakePerson, OWNER_SECRET, settle, TrainerRelay } from "./fakes";
+import {
+  FakeBrowser,
+  FakeClock,
+  FakePerson,
+  OWNER_SECRET,
+  settle,
+  TrainerRelay,
+  together,
+} from "./fakes";
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
@@ -240,12 +247,7 @@ describe("the trainer link", () => {
   test("does not replace another session that still runs, and replaces one that is over", async () => {
     const running = relay;
     const other = new TrainerRelay(clock);
-    const both = new Proxy({} as RelayClient, {
-      get: (_target, name: keyof RelayClient) => (id: string, ...rest: unknown[]) => {
-        const { client } = id === other.sessionId ? other : running;
-        return (client[name] as (...args: unknown[]) => unknown)(id, ...rest);
-      },
-    });
+    const both = together(other, running);
     const visit = (link: Link) =>
       startTrainer({ config, link, store: browser.tab(), relay: both, clock, pageUrl: new URL(PAGE) });
     const trainer = await visit(null);

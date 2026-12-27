@@ -251,7 +251,9 @@ export class FakeRelay {
 }
 
 /** One relay that holds the sessions of both. */
-export function together(first: FakeRelay, second: FakeRelay): RelayClient {
+type Held = Pick<FakeRelay, "sessionId" | "client">;
+
+export function together(first: Held, second: Held): RelayClient {
   return new Proxy({} as RelayClient, {
     get: (_target, name: keyof RelayClient) => {
       return (id: string, ...rest: unknown[]) => {

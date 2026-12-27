@@ -1,11 +1,9 @@
-import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import jsQR from "jsqr";
 import type { ParticipantState } from "../../src/shared/protocol";
-import { newLinkedSession, RELAY } from "./trainer";
-
-const ownerSecret = () => /^OWNER_SECRET=(.+)$/m.exec(readFileSync("relay/.dev.vars", "utf8"))![1]!;
+import { later } from "./helpers";
+import { newLinkedSession, ownerSecret, RELAY } from "./trainer";
 
 const PAGES = ["/trainer.html", "/trainer-dashboard.html"];
 const place = (title: string, heading: string | null = null) => ({ title, path: "/x.html", heading });
@@ -131,19 +129,11 @@ test("requests come first, the oldest at the top, and the participant sees the a
   await ada.panel.getByRole("button", { name: "I need help" }).click();
   const request = requests(page).filter({ hasText: "Ada" });
   await request.getByRole("button", { name: "Seen" }).click();
-  await expect
-    .poll(async () => {
-      await ada.page.clock.runFor(5000);
-      return ada.page.locator(".checkin-launcher").textContent();
-    })
+  await later(ada.page, 5000, () => ada.page.locator(".checkin-launcher").textContent())
     .toContain("The trainer has seen your request");
   await request.getByRole("button", { name: "Done" }).click();
   await expect(request).toHaveCount(0);
-  await expect
-    .poll(async () => {
-      await ada.page.clock.runFor(5000);
-      return ada.panel.getByRole("button", { name: "I need help" }).count();
-    })
+  await later(ada.page, 5000, () => ada.panel.getByRole("button", { name: "I need help" }).count())
     .toBe(1);
   await ada.context.close();
 });

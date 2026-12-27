@@ -31,7 +31,7 @@ import { type CheckinConfig, readConfig, siteRoot } from "../config";
 import { whenParsed } from "../local-set";
 import { RelayFailure, relayClient } from "../relay-client";
 import { openStore } from "../store";
-import { type Person, startTrainer, type Trainer, type TrainerView } from "../trainer";
+import { type Person, startTrainer, type Trainer, type TrainerErrorKey, type TrainerView } from "../trainer";
 import type { Place } from "../../shared/protocol";
 import { button, formatDate, h, type Text, translator } from "./text";
 
@@ -148,26 +148,27 @@ const ORDERS: Record<Sort, (a: Person, b: Person) => number> = {
 
 const nameOf = ({ name, tag }: Person) => (tag === null ? name : `${name} · ${tag}`);
 
+function reason(t: Text, error: unknown): string {
+  const { key } = error as { key?: TrainerErrorKey };
+  if (key) return t(`trainer-error-${key}`);
+  if (error instanceof RelayFailure) return t("relay-failed", { reason: error.message });
+  return t("failed");
+}
+
 function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
   let view = trainer.view;
   let sort: Sort = "least-advanced";
   /** Kept only in this page: the trainer link cannot be made again. */
   let trainerLink: string | null = null;
   let linksShown = false;
-  let ended = view.status === "over";
 
   const title = document.title;
   const known = new Set(view.people.flatMap((person) => (person.helpStatus === "none" ? [] : [person.state.help!.id])));
   let toldNotLive = false;
+  let everLive = view.status === "live";
 
   const announcer = h("div", { class: "checkin-announcer", role: "status" });
   const failure = h("p", { class: "checkin-error", role: "alert" });
-
-  function reason(error: unknown): string {
-    if (error instanceof RelayFailure) return t("relay-failed", { reason: error.message });
-    if (error instanceof Error) return error.message;
-    return t("failed");
-  }
 
   async function attempt(action: () => Promise<unknown>): Promise<void> {
     failure.textContent = "";
@@ -175,7 +176,7 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
       await action();
     } catch (error) {
       console.error(error);
-      failure.textContent = reason(error);
+      failure.textContent = reason(t, error);
     }
   }
 
@@ -300,12 +301,12 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
       return { element, name, place, waiting, text, seen };
     },
     (part, person: Person) => {
-      const { help, messages, sentAt } = person.state;
+      const { help, messages } = person.state;
       const fresh = new Set(person.newMessages);
       const message = messages.filter((m) => fresh.has(m.id) || m.sentAt >= help!.openedAt - WITH_REQUEST).at(-1);
       setText(part.name, nameOf(person));
       setText(part.place, placeText(help!.place));
-      setText(part.waiting, ago(person.helpSince ?? person.lastChange - sentAt + help!.openedAt));
+      setText(part.waiting, ago(person.helpSince!));
       setText(part.text, message ? `“${message.text}”` : t("trainer-no-message"));
       part.seen.setAttribute("aria-disabled", String(person.helpStatus === "seen"));
     },
@@ -413,12 +414,13 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
     },
   );
 
+  const forgetInSession = forget();
   const session = h(
     "div",
     {},
     facts,
     status,
-    h("div", { class: "checkin-actions" }, showLinks, joining, endSession, forget()),
+    h("div", { class: "checkin-actions" }, showLinks, joining, endSession, forgetInSession),
     joinBox,
     ownBox,
     unreadable,
@@ -432,7 +434,6 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
     markAll,
     messageList,
   );
-  const forgetInSession = session.querySelector(".checkin-actions")!.lastElementChild as HTMLElement;
 
   root.tabIndex = -1;
   root.replaceChildren(announcer, failure, start, session);
@@ -454,19 +455,16 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
     for (const person of news) known.add(person.state.help!.id);
     if (news.length > 0) {
       announcer.textContent = news.map((p) => t("trainer-needs-help", { name: nameOf(p) })).join(" ");
-    } else if (view.status === "offline" || view.status === "polling") {
+    } else {
       // The page is not live for a moment after it opens, which is not worth telling.
-      if (!toldNotLive && everLive) {
-        toldNotLive = true;
+      const notLive = view.status === "offline" || view.status === "polling";
+      if (notLive ? !toldNotLive && everLive : view.status === "live" && toldNotLive) {
+        toldNotLive = notLive;
         announcer.textContent = statusText(view);
       }
-    } else if (view.status === "live" && toldNotLive) {
-      toldNotLive = false;
-      announcer.textContent = statusText(view);
     }
     everLive ||= view.status === "live";
   }
-  let everLive = view.status === "live";
 
   function render(): void {
     const focused = root.contains(document.activeElement);
@@ -475,7 +473,7 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
 
     start.hidden = active;
     session.hidden = !active;
-    overText.hidden = !ended;
+    overText.hidden = view.status !== "over";
     secretField.hidden = view.secretKept;
     forgetAtStart.hidden = !view.secretKept;
     forgetInSession.hidden = !view.secretKept;
@@ -517,7 +515,7 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
             key: `${p.id} ${m.id}`,
             from: nameOf(p),
             place: m.place,
-            time: p.lastChange - p.state.sentAt + m.sentAt,
+            time: p.messageTimes[m.id]!,
             text: m.text,
             fresh: p.newMessages.includes(m.id),
           }),
@@ -535,12 +533,17 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
     }
   }
 
+  // Many changes can arrive together, such as after "Mark all as seen", and one drawing covers them.
+  let drawing = false;
   trainer.onChange((next) => {
-    if (next.status === "over") ended = true;
-    else if (next.status !== "none") ended = false;
     view = next;
-    steadily(root, render);
-    announce();
+    if (drawing) return;
+    drawing = true;
+    setTimeout(() => {
+      drawing = false;
+      steadily(root, render);
+      announce();
+    });
   });
   setInterval(() => steadily(root, render), TICK);
   render();
@@ -563,7 +566,7 @@ async function main(config: CheckinConfig, root: HTMLElement): Promise<void> {
     mountTrainer(root, trainer, t);
   } catch (error) {
     console.error(error);
-    tell(error instanceof Error ? error.message : String(error));
+    tell(reason(t, error));
   }
 }
 

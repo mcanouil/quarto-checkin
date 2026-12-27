@@ -1,10 +1,9 @@
-import { readFileSync } from "node:fs";
 import { type Browser, type BrowserContext, expect, type Page, test } from "@playwright/test";
 import type { CheckinApi } from "../../src/browser/main";
 import type { Trainer, TrainerView } from "../../src/browser/trainer";
 import { bundle } from "./bundle";
 import { later } from "./helpers";
-import { RELAY } from "./trainer";
+import { ownerSecret, RELAY } from "./trainer";
 
 type Modules = typeof import("../../src/browser/trainer") &
   typeof import("../../src/browser/relay-client") &
@@ -25,8 +24,6 @@ test.beforeAll(async () => {
     "browser/clock",
   );
 });
-
-const ownerSecret = () => /^OWNER_SECRET=(.+)$/m.exec(readFileSync("relay/.dev.vars", "utf8"))![1]!;
 
 /** Opens the engine of the trainer on a page of the course. */
 async function openTrainer(page: Page, address = "/setup.html") {

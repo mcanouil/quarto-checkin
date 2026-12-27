@@ -21,6 +21,11 @@ const RECORD = "trainer";
 const SECRET = "owner-secret";
 const DEFAULT_HOURS = 72;
 
+export type TrainerErrorKey = "no-answer" | "link-mismatch" | "other-session" | "other-tab" | "not-ended";
+
+/** Adds the key of the text that tells the person, in their language, what happened. */
+const told = <E extends Error>(key: TrainerErrorKey, error: E) => Object.assign(error, { key });
+
 export interface TrainerView {
   /** `polling` is also the status until the socket is open. `offline` covers every load that fails. */
   status: "none" | "live" | "polling" | "offline" | "over";
@@ -75,10 +80,13 @@ export async function startTrainer(a: {
   }
 
   let view = viewOf();
+  let shown = JSON.stringify(view);
 
   function show(): void {
     const next = viewOf();
-    if (JSON.stringify(next) === JSON.stringify(view)) return;
+    const text = JSON.stringify(next);
+    if (text === shown) return;
+    shown = text;
     view = next;
     for (const listener of listeners) listener(view);
   }
@@ -152,7 +160,7 @@ export async function startTrainer(a: {
     } catch (error) {
       if (isOver(error)) return null;
       const { code } = error as RelayFailure;
-      throw new RelayFailure(code, "checkin: the relay did not answer. Open the trainer link again.");
+      throw told("no-answer", new RelayFailure(code, "checkin: the relay did not answer. Open the trainer link again."));
     }
     const { publicKey, expiresAt } = found;
     try {
@@ -161,7 +169,7 @@ export async function startTrainer(a: {
       const privateKey = await importPrivate(scalar, publicKey);
       return { sessionId, publicKey, privateKey, token: await trainerToken(scalar, sessionId), expiresAt, seqs: {} };
     } catch {
-      throw new Error("checkin: the trainer link does not match the session. Copy the whole link again.");
+      throw told("link-mismatch", new Error("checkin: the trainer link does not match the session. Copy the whole link again."));
     }
   }
 
@@ -172,9 +180,8 @@ export async function startTrainer(a: {
     } catch (error) {
       if (isOver(error)) return deleteKeys(sessionId);
     }
-    throw new Error(
-      "checkin: this browser holds another session. End it first, or open the trainer link in another browser.",
-    );
+    const message = "checkin: this browser holds another session. End it first, or open the trainer link in another browser.";
+    throw told("other-session", new Error(message));
   }
 
   // The actions.
@@ -206,7 +213,7 @@ export async function startTrainer(a: {
     const saved = await store.update<SessionKeys>(RECORD, (other) => other ?? keys);
     if (!isOf(sessionId, saved)) {
       await relay.endSession(sessionId, token);
-      throw new Error("Another tab has started a session. End it first.");
+      throw told("other-tab", new Error("Another tab has started a session. End it first."));
     }
     // Not awaited: in Firefox, it waits for the answer of the person.
     void store.persist();
@@ -266,7 +273,8 @@ export async function startTrainer(a: {
         } catch (error) {
           if (!isOver(error)) {
             const { code } = error as RelayFailure;
-            throw new RelayFailure(code, "The relay did not confirm the end, so nothing was deleted yet. Try again.");
+            const message = "The relay did not confirm the end, so nothing was deleted yet. Try again.";
+            throw told("not-ended", new RelayFailure(code, message));
           }
         }
         await deleteKeys(sessionId);

@@ -3,11 +3,8 @@ import { readFileSync } from "node:fs";
 import { call, newPerson, startSession } from "../../relay/client";
 import {
   exportPrivate,
-  idOf,
-  newKeyPair,
   open,
   parseState,
-  publicKeyText,
   seal,
   sharedKey,
   trainerToken,
@@ -17,7 +14,7 @@ import type { Answer, ParticipantState, StoredState } from "../../src/shared/pro
 export const RELAY = "http://localhost:8787";
 
 // A `.dev.vars` that exists already can hold another secret than the example.
-const ownerSecret = () => /^OWNER_SECRET=(.+)$/m.exec(readFileSync("relay/.dev.vars", "utf8"))![1]!;
+export const ownerSecret = () => /^OWNER_SECRET=(.+)$/m.exec(readFileSync("relay/.dev.vars", "utf8"))![1]!;
 
 export async function newSession() {
   const { id: sessionId, keys, publicKey, token } = await newPerson();
@@ -66,10 +63,8 @@ export async function newSession() {
 
 /** A session whose trainer link a page can open, with participants who have no page. */
 export async function newLinkedSession() {
-  const keys = await newKeyPair(true);
-  const publicKey = await publicKeyText(keys.publicKey);
+  const { id: sessionId, keys, publicKey } = await newPerson();
   const scalar = await exportPrivate(keys.privateKey);
-  const sessionId = await idOf(publicKey);
   const token = await trainerToken(scalar, sessionId);
   await startSession(RELAY, ownerSecret(), publicKey, token);
 
