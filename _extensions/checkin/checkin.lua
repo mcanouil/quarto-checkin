@@ -44,7 +44,8 @@ local function interface_text(meta)
 		for key, value in pairs(source) do
 			local short = key:match("^checkin%-(.+)$")
 			if short then
-				result[short] = pandoc.utils.stringify(value)
+				-- `stringify` refuses the `Doc` values of the resolved table.
+				result[short] = pandoc.utils.type(value) == "Doc" and tostring(value) or pandoc.utils.stringify(value)
 			end
 		end
 	end

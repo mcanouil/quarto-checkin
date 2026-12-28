@@ -31,7 +31,6 @@ jobs:
       - name: Set up Quarto
         uses: quarto-dev/quarto-actions/setup@v2
         with:
-          # The extension needs Quarto 1.12.
           version: pre-release
 
       - name: Install the dependencies
