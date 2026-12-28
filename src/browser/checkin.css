@@ -518,6 +518,8 @@ body:has(.checkin-launcher:not([hidden])) #quarto-back-to-top {
   container: checkin / inline-size;
   overflow-anchor: none;
   background: var(--checkin-paper);
+  /* A theme with a picture behind the page leaves no room around the text. */
+  box-shadow: 0 0 0 0.75rem var(--checkin-paper);
   overflow-wrap: break-word;
 }
 
