@@ -59,7 +59,9 @@ On the trainer page:
 - "Seen" tells the participant that you saw the request. "Done" closes it.
 - A message stays new until you mark it as seen.
 - "quiet" marks a participant with no change for 15 minutes.
-- "Remove", then "Yes, remove", deletes a participant and blocks their browser for this session.
+- "Remove", then "Yes, remove", deletes a participant and blocks their random ID for this session.
+  The person can open the join link again and join with a new ID.
+  To keep that person out, also select "Close joining" in the "Session" panel.
 - "Session" opens a panel. In that panel, "Close joining" stops new participants. The other participants continue.
 
 The participants' progress arrives at most every 15 seconds.

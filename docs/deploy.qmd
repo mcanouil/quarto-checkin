@@ -73,6 +73,10 @@ A request can pass through a Cloudflare location outside the European Union.
 If `ALLOWED_ORIGINS` does not include your website, the panel says that the session cannot be reached.
 The browser hides the reason from the page, so examine this setting first.
 
+`ALLOWED_ORIGINS` is not access control, because it limits web pages only.
+A program outside a browser can send a request without an `Origin` header.
+The relay accepts such a request and examines only the owner secret or the token.
+
 ## Update
 
 Update your copy of the repository, then deploy again:
