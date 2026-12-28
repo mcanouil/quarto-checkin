@@ -2,7 +2,7 @@
 
 The relay is one Cloudflare Worker with one Durable Object (a small server with its own database) for each session.
 It passes encrypted states from participants to the trainer.
-It cannot read a name, a page title, a message or a key.
+It cannot read a display name, a page title, a message or a key.
 
 Run each command on this page from the root of the repository.
 

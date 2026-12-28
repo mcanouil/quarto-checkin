@@ -5,7 +5,7 @@ description: "Deploy, check, update and remove the Checkin relay on Cloudflare W
 ---
 
 The relay is one Cloudflare Worker with one Durable Object (a small server with its own database) for each session.
-It cannot read a name, a page title, a message or a key.
+It cannot read a display name, a page title, a message or a key.
 One deployment serves all your workshops.
 
 You need Node.js 22.12 or later, Git, and a Cloudflare account.

@@ -64,10 +64,10 @@ Install it from your editor with [Quarto Wizard](https://m.canouil.dev/quarto-wi
 In a workshop, people work at their own pace.
 You cannot see who is stuck unless you walk round the room.
 
-With Checkin, a participant opens a join link, types a name, and works through your course website.
+With Checkin, a participant opens a join link, types a display name, and works through your course website.
 You see their page, their ticked boxes, and their requests for help on one live page.
 Their browser encrypts all of it, and only you can read it.
-Nobody creates an account.
+Nobody creates an account, and the display name does not have to be a real name.
 
 ![The trainer page of a course website. A request for help is first, then the list of participants.](assets/screenshots/trainer.png){fig-alt="Trainer page inside a course website, with a request for help from Bruno at the top, then a table of five participants with their page, modules and boxes, then one new message." width="640"}
 
