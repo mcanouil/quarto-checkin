@@ -93,6 +93,13 @@ website:
       Licence: [MIT](https://github.com/mcanouil/quarto-checkin?tab=MIT-1-ov-file#readme).
 
 extensions:
+  checkin:
+    relay: https://checkin-relay.mcanouil.workers.dev
+    privacy:
+      controller: Mickaël Canouil
+      contact: https://mickael.canouil.fr
+      legal-basis: legitimate-interests
+      interests: Demonstrating the Checkin extension
   # Quarto keeps the `website` block out of the metadata it hands to Lua
   # filters, so the social-metadata filter cannot read `website.site-url` to
   # build `og:url` and the canonical link. The anchor above republishes the same
@@ -129,6 +136,11 @@ extensions:
 # from CITATION.cff, and _scripts/post-render.sh removes it. Quarto re-reads the
 # configuration after pre-render, and a missing file is skipped, so a render
 # with no version source still works.
+# The demonstration: the extension runs on every page, as on a course website,
+# with the relay of this website.
+filters:
+  - checkin
+
 metadata-files:
   - _atelier-version.yml
   # Icons and the manifest, which only an extension site has.

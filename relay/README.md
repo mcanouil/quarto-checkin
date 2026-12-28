@@ -8,83 +8,8 @@ Run each command on this page from the root of the repository.
 
 ## Deploy
 
-You need Node.js 22.12 or later and a Cloudflare account.
-The free plan is sufficient.
-
-1. Install the dependencies with `npm ci`.
-2. Sign in with `npx cf auth login`.
-3. Write the owner secret to a file outside the repository:
-
-   ```bash
-   (umask 077 && echo "OWNER_SECRET=$(openssl rand -hex 32)" > ~/checkin-relay.env)
-   ```
-
-4. Deploy the relay, with the address of your course website:
-
-   ```bash
-   ALLOWED_ORIGINS=https://example.github.io npm run relay:deploy -- --secrets-file ~/checkin-relay.env
-   ```
-
-5. Copy the `workers.dev` address that the command prints.
-6. Check the relay:
-
-   ```bash
-   set -a && . ~/checkin-relay.env && set +a
-   npm run relay:check -- https://checkin-relay.<account>.workers.dev
-   ```
-
-A new address can take a minute to answer.
-If the check fails at `reach the relay`, wait, then run it again.
-
-Each line of the check starts with `ok`.
-If a step fails, the check names the step, tells you what to change, and exits with code 1.
-
-Keep the owner secret.
-The trainer page asks for it to start a session.
-
-## Settings
-
-| Setting | Value | Default |
-| --- | --- | --- |
-| `OWNER_SECRET` | A secret of 24 characters or more. Only its holder can start a session. | None. The relay refuses to start a session. |
-| `ALLOWED_ORIGINS` | The web origins of your course websites, with a comma or a space between them. An origin is the scheme, host and port, for example `https://example.github.io`. | None. No website can use the relay. |
-| `REGION` | `eu` stores the data in the European Union. `none` lets Cloudflare select the place. | `eu`. |
-
-The `eu` setting applies to stored data.
-A request can pass through a Cloudflare location outside the European Union.
-
-## Networks that block the relay
-
-Some company filters block every `workers.dev` address.
-The trainer and the participants cannot use the relay from such a network.
-Before a workshop, open `https://checkin-relay.<account>.workers.dev/v1/info` on the network of the participants.
-The relay works on that network if the page shows a version and a region.
-
-## Update
-
-Update the repository, then deploy again with `ALLOWED_ORIGINS` and `REGION`:
-
-```bash
-npm ci
-ALLOWED_ORIGINS=https://example.github.io npm run relay:deploy
-```
-
-Give each value that you gave before.
-A deployment does not keep the earlier values of `ALLOWED_ORIGINS` and `REGION`.
-The command stops if `ALLOWED_ORIGINS` is empty.
-If you change `REGION`, the relay loses access to the sessions that exist.
-
-To change the owner secret, add `--secrets-file` with the new file.
-
-## Remove
-
-This command deletes the relay and all the data of all sessions:
-
-```bash
-npx cf workers delete checkin-relay
-```
-
-You cannot undo it.
+[Deploy the relay](https://m.canouil.dev/quarto-checkin/deploy.html) explains how to deploy, check, update and remove the relay, and gives its settings.
+The source of that page is [`docs/deploy.qmd`](../docs/deploy.qmd).
 
 ## Run it on your computer
 

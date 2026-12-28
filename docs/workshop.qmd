@@ -14,7 +14,7 @@ If the page does not show, ask their IT team to allow the address of your relay,
 There is no option to move the relay to your own domain.
 The course itself works without the relay.
 
-Test on the network and on a computer of the participants.
+Use a computer of the participants if you can.
 A test from your own connection does not show what their filter blocks.
 
 ## Start a session

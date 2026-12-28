@@ -2,16 +2,6 @@
 title: "Trainer page"
 subtitle: "The page that a trainer uses to start and follow a session."
 description: "The Checkin trainer page of this website, which starts a session only with the owner secret of its relay."
-filters:
-  - checkin
-extensions:
-  checkin:
-    relay: https://checkin-relay.mcanouil.workers.dev
-    privacy:
-      controller: Mickaël Canouil
-      contact: https://mickael.canouil.fr
-      legal-basis: legitimate-interests
-      interests: Demonstrating the Checkin extension
 ---
 
 This is the trainer page as your website shows it.
