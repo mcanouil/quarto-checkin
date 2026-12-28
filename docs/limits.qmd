@@ -10,7 +10,7 @@ description: "Limits of a Checkin session, what the extension does not do, and a
 | --- | --- |
 | Participants in a session | 100 |
 | Length of a session | 1 to 168 hours, 72 by default |
-| Name | 60 characters |
+| Display name | 60 characters |
 | Message | 2,000 characters, and 20 messages at a time for each participant |
 | All the data of one participant | 64 KiB. The panel asks them to delete a message. |
 | Sends for each participant | 30 a minute |

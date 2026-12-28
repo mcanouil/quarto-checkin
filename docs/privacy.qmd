@@ -31,7 +31,7 @@ A visitor without a join link contacts nothing.
 
 After "Join", the participant's browser sends:
 
-- the name;
+- the display name, which is the text that the participant typed in the "Name" field;
 - the title, path and heading of the current page;
 - for each module, the title, the pages opened and the total, and the boxes ticked on the current page;
 - the requests for help, with their time and place;
@@ -39,11 +39,18 @@ After "Join", the participant's browser sends:
 
 The browser encrypts all of this with AES-256-GCM, with a key that only that participant and the trainer can make.
 
+### The display name
+
+The display name does not have to be the real name of the participant.
+It can be a first name, initials or a nickname, and the participant can change it during the session.
+Checkin does not check it, and does not compare it with any account or list.
+A nickname is still personal data if you can tell who uses it.
+
 ## What encryption does not cover
 
-- Cloudflare sees IP addresses, times, padded sizes, the number of participants and random IDs. It never sees names or content.
+- Cloudflare sees IP addresses, times, padded sizes, the number of participants and random IDs. It never sees display names or content.
 - Cloudflare also sees the address of the course website, without the page, and it logs the internal ID of the session outside the European Union.
-- Two people can type the same name. A person with the join link can type the name of another person. The trainer page shows two people, each with a short tag.
+- A display name does not prove who the person is. Two people can type the same one, and a person with the join link can type the name of another person. The trainer page shows two people, each with a short tag.
 - Any script on the same web origin can use the keys. All websites under one `github.io` address or one custom domain share an origin.
 - "End session" deletes the keys in the trainer's browser. If you never open the page again, an expired key stays there unused, and a saved trainer link stays where you saved it.
 - A participant's browser can open the data of that participant, and of nobody else.
@@ -53,8 +60,8 @@ The browser encrypts all of this with AES-256-GCM, with a key that only that par
 - "End session" deletes everything on the relay, then the trainer's keys. If the relay does not answer, nothing is deleted yet, and the page keeps the keys for a new try.
 - A session expires 72 hours after its start unless you set another time, from 1 to 168 hours. You cannot extend it.
 - At the expiry, the relay deletes the data.
-- A participant's browser that finds the session ended or expired deletes its keys, name and messages. The course progress stays, because it belongs to the course.
-- If a participant never opens the website again, their name, messages and keys stay in their own browser.
+- A participant's browser that finds the session ended or expired deletes its keys, display name and messages. The course progress stays, because it belongs to the course.
+- If a participant never opens the website again, their display name, messages and keys stay in their own browser.
 - "Leave" deletes the participant's data on the relay and in their browser.
 - Cloudflare may be able to restore deleted storage for up to 30 days. After the trainer's key is gone, that copy can be read only with a participant's own browser or a saved trainer link. So a trainer who keeps the link and restores the storage can read it, also a deleted message.
 
@@ -63,7 +70,7 @@ The browser encrypts all of this with AES-256-GCM, with a key that only that par
 | Right | How |
 | --- | --- |
 | Access and portability | "What your trainer sees" shows what the browser sends, and "Download my data" downloads it as JSON. |
-| Correction | The participant changes their name, or deletes a message. |
+| Correction | The participant changes their display name, or deletes a message. |
 | Erasure, objection, withdrawal of consent | "Leave". |
 | Restriction | "Pause sharing" stops the place and progress. Help and messages still work. |
 | A participant without their browser | They ask the trainer, who selects "Remove". |
@@ -91,7 +98,7 @@ Replace each part between angle brackets.
 | Purpose | Helping participants during a workshop: showing the trainer where each person is and who needs help. |
 | Legal basis | \<basis, and the interests pursued if it is legitimate interests\> |
 | Data subjects | Workshop participants. |
-| Data | Name, current page, course progress, requests for help, messages, IP address and random IDs. |
+| Data | Display name chosen by the participant, current page, course progress, requests for help, messages, IP address and random IDs. |
 | Recipients | The trainer. Cloudflare, Inc., as processor, for encrypted data. |
 | Transfers | United States: EU-U.S. Data Privacy Framework and the standard contractual clauses of the Cloudflare addendum. |
 | Retention | Until the end of the session, at most \<hours\> hours. Deleted storage may be restorable for 30 days. |

@@ -36,7 +36,7 @@ A browser that synchronises its history can copy the link to your other devices.
 
 ::: {.callout-warning}
 Do not project the trainer page.
-It shows names, requests and messages.
+It shows display names, requests and messages.
 Select "Show the join link" first, then project: that view shows only the QR code and the link.
 Stop projecting before you close it.
 :::
@@ -46,7 +46,9 @@ To remove it, select "Session", then "Forget the owner secret on this browser".
 
 ## During the workshop
 
-A participant opens the join link, reads the notice, types a name and selects "Join".
+A participant opens the join link, reads the notice, types a display name and selects "Join".
+The display name can be a first name, initials or a nickname: Checkin does not ask for the real name and does not check it.
+If you must know who is who, agree with the participants on what to type.
 The panel then follows them from page to page.
 
 ![The panel of a participant who asked for help.](assets/screenshots/panel.png){fig-alt="Side panel of Check-in for Bob, with a help request that waits for the trainer, a sent message about an error, and the buttons Pause sharing and Leave." width="360"}
