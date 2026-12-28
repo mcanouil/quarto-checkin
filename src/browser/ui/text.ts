@@ -9,6 +9,13 @@ export function translator(text: Record<string, string>): Text {
     (text[key] ?? key).replace(/\{([\w-]+)\}/g, (all, name: string) => values[name] ?? all);
 }
 
+const pageLanguage = () => document.documentElement.lang || "en";
+
+/** The key of a text that says a number. Only a count of 0 or 1 can take the singular, as the language decides. */
+export function countedKey(key: string, count: number, lang = pageLanguage()): string {
+  return count < 2 && new Intl.PluralRules(lang).select(count) === "one" ? `${key}-one` : key;
+}
+
 /** Text is added as text nodes, so that nothing a person typed is read as HTML. */
 export function h<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -58,7 +65,7 @@ export function setLabel(element: HTMLElement, label: string, iconName?: IconNam
 export const placeText = ({ heading, title }: Place) => (heading === null ? title : `${heading} · ${title}`);
 
 export function formatDate(time: number): string {
-  const lang = document.documentElement.lang || "en";
+  const lang = pageLanguage();
   return new Intl.DateTimeFormat(lang === "en" ? "en-GB" : lang, {
     day: "numeric",
     month: "long",

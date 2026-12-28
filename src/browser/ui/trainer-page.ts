@@ -11,7 +11,7 @@ import { icon } from "./icons";
 import { joinView } from "./join-view";
 import { copyLink, note, takeCorners } from "./parts";
 import { followBars, sidePanel } from "./side-panel";
-import { button, formatDate, h, type Level, placeText, setLabel, setText, submitButton, type Text, translator } from "./text";
+import { button, countedKey, formatDate, h, type Level, placeText, setLabel, setText, submitButton, type Text, translator } from "./text";
 
 /** How often the waiting times are written again. */
 const TICK = 15_000;
@@ -295,8 +295,9 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
     { onAsk: () => showEndTitle(), labelledBy: endTitle.id },
   );
   function showEndTitle() {
-    const count = String(view.people.length);
-    setText(endTitle, end.asking ? t("trainer-end-question", { count }) : t("trainer-end"));
+    const count = view.people.length;
+    const question = () => t(countedKey("trainer-end-question", count), { count: String(count) });
+    setText(endTitle, end.asking ? question() : t("trainer-end"));
   }
   showEndTitle();
 
@@ -537,7 +538,7 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
     document.title = requests.length > 0 ? `(${requests.length}) ${title}` : title;
 
     const ends = view.expiresAt === null ? "" : formatDate(view.expiresAt);
-    setText(facts, t("trainer-facts", { count: String(people.length), date: ends }));
+    setText(facts, t(countedKey("trainer-facts", people.length), { count: String(people.length), date: ends }));
     offline.hidden = view.status !== "offline";
     if (view.status === "live") setLabel(status, statusText(view), "live");
     else if (view.status === "offline") setLabel(status, t("short-offline"), "offline");

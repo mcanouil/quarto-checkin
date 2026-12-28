@@ -274,6 +274,7 @@ test("remove, close joining, mark all as seen and end", async ({ page }) => {
   await rows(page).filter({ hasText: "Ada" }).getByRole("button", { name: "Remove" }).click();
   await button(page, "Yes, remove").click();
   await expect(rows(page)).toHaveCount(1);
+  await expect(page.locator(".checkin-bar")).toContainText("1 person · ends");
 
   await openSessionPanel(page);
   await expect(sessionPanel(page)).toContainText("New people can join");
@@ -284,7 +285,7 @@ test("remove, close joining, mark all as seen and end", async ({ page }) => {
   await expect(button(page, "Forget the owner secret on this browser")).toHaveCount(0);
 
   await button(page, "End session").click();
-  await expect(sessionPanel(page)).toContainText("End the session for 1 people?");
+  await expect(sessionPanel(page)).toContainText("End the session for 1 person?");
   await expect(button(page, "Cancel")).toBeFocused();
   await button(page, "Cancel").click();
   await expect(rows(page)).toHaveCount(1);
