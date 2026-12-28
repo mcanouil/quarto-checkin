@@ -102,6 +102,11 @@ render stop-http 1
 says 'HTTPS'
 render stop-localhost-lookalike 1
 says 'HTTPS'
+for case in http relative script; do
+	render "stop-policy-${case}" 1
+	says 'extensions.checkin.privacy.policy-url'
+done
+says 'javascript:alert(1)'
 for case in zero high fraction; do
 	render "stop-expiry-${case}" 1
 	says '1 to 168'
