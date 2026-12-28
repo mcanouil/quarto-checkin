@@ -1,4 +1,6 @@
 // The interface text, and the elements that the interface is made of.
+import { icon, type IconName } from "./icons";
+
 export type Text = (key: string, values?: Record<string, string>) => string;
 
 export function translator(text: Record<string, string>): Text {
@@ -18,11 +20,33 @@ export function h<K extends keyof HTMLElementTagNameMap>(
   return element;
 }
 
-export const button = (label: string, run: () => void, className = "checkin-button") => {
-  const element = h("button", { type: "button", class: className }, label);
+/** Main: the one main action of a group. Quiet: an action that few people need. */
+export type Level = "main" | "neutral" | "quiet";
+
+const LEVELS: Record<Level, string> = {
+  main: "checkin-button checkin-main",
+  neutral: "checkin-button",
+  quiet: "checkin-button checkin-quiet",
+};
+
+export function button(label: string, run: () => void, level: Level = "neutral", iconName?: IconName): HTMLButtonElement {
+  const element = h("button", { type: "button", class: LEVELS[level] });
+  setLabel(element, label, iconName);
   element.addEventListener("click", run);
   return element;
-};
+}
+
+export function submitButton(label: string, level: Level = "neutral"): HTMLButtonElement {
+  return h("button", { type: "submit", class: LEVELS[level] }, label);
+}
+
+/** Without an icon name, the button has no icon. Nothing is written when nothing changes. */
+export function setLabel(button: HTMLButtonElement, label: string, iconName?: IconName): void {
+  if (button.textContent === label && button.dataset.icon === iconName) return;
+  if (iconName) button.dataset.icon = iconName;
+  else delete button.dataset.icon;
+  button.replaceChildren(...(iconName ? [icon(iconName)] : []), label);
+}
 
 export function formatDate(time: number): string {
   const lang = document.documentElement.lang || "en";

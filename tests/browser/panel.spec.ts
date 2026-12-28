@@ -250,7 +250,10 @@ for (const viewport of [
   test(`the button covers no control at ${viewport.width} by ${viewport.height}`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await join(page);
+    // The button is at its widest while a request waits.
+    await click(page, "I need help");
     await click(page, "Close");
+    await expect(launcher(page)).toContainText("Waiting for the trainer");
     // A short page, before any scroll.
     await expect(page.locator(".page-navigation a").first()).toBeVisible();
     expect(await coveredControls(page)).toEqual([]);
@@ -328,5 +331,5 @@ test("dismissing an ended session does not announce Sharing", async ({ page }) =
   await click(page, "I need help");
   await expect(panel(page)).toContainText("The session is over");
   await click(page, "Dismiss");
-  await expect(page.locator(".checkin-ui [role=status]")).toHaveText("");
+  await expect(page.locator(".checkin-ui [role=status]")).toHaveText(["", ""]);
 });

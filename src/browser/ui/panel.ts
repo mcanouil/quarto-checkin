@@ -5,7 +5,9 @@ import type { CheckinConfig } from "../config";
 import { fitsLength, NO_VIEW, type Participant, type View } from "../participant";
 import { RelayFailure } from "../relay-client";
 import { noticeContent } from "./notice";
-import { button, formatDate, h, translator } from "./text";
+import { takeCorners } from "./parts";
+import { sidePanel } from "./side-panel";
+import { button, formatDate, h, setLabel, submitButton, translator } from "./text";
 
 export function mountPanel(a: {
   participant: Participant | null;
@@ -23,11 +25,20 @@ export function mountPanel(a: {
 
   // The frame.
 
-  const launcher = h("button", { type: "button", class: "checkin-launcher", "aria-expanded": "false" });
-  const heading = h("h2", { id: "checkin-title", tabindex: "-1" }, t("title"));
-  const panel = h("div", { class: "checkin-panel", role: "dialog", "aria-labelledby": "checkin-title" });
-  const announcer = h("div", { class: "checkin-announcer", role: "status" });
-  panel.hidden = true;
+  takeCorners();
+  const launcher = button("", () => show(), "main");
+  launcher.classList.add("checkin-launcher");
+  const panel = sidePanel({
+    id: "checkin-panel",
+    title: t("title"),
+    closeLabel: t("close"),
+    opener: launcher,
+    onClose() {
+      launcher.classList.remove("checkin-away");
+      showQuestion(false);
+    },
+  });
+  const close = () => panel.close();
 
   // Errors and fields.
 
@@ -100,8 +111,8 @@ export function mountPanel(a: {
     h(
       "div",
       { class: "checkin-actions" },
-      button(t("not-now"), () => close()),
-      h("button", { type: "submit", class: "checkin-button checkin-primary" }, t("join")),
+      button(t("not-now"), close, "quiet"),
+      submitButton(t("join"), "main"),
     ),
   );
   const closed = h("p", {}, t("joining-closed"));
@@ -117,7 +128,7 @@ export function mountPanel(a: {
       if (name !== null) void attempt(renameError, () => participant!.rename(name));
     },
     field(t("name"), rename, renameError),
-    h("button", { type: "submit", class: "checkin-button" }, t("change-name")),
+    submitButton(t("change-name")),
     renameError,
   );
 
@@ -127,7 +138,7 @@ export function mountPanel(a: {
     () => {
       if (view().help === "none") void attempt(helpError, () => participant!.askHelp());
     },
-    "checkin-button checkin-primary",
+    "main",
   );
   const cancelHelp = button(t("cancel-help"), () => {
     help.focus();
@@ -150,7 +161,7 @@ export function mountPanel(a: {
     () => void sendMessage(),
     field(t("message"), message, messageError),
     h("p", {}, t("no-passwords")),
-    h("button", { type: "submit", class: "checkin-button" }, t("send")),
+    submitButton(t("send")),
     messageError,
   );
 
@@ -176,18 +187,21 @@ export function mountPanel(a: {
   const generalError = errorText();
   const controls = h("div", { class: "checkin-actions" });
   const confirmLeave = h("div", { role: "group", "aria-labelledby": "checkin-leave-question" });
-  const askLeave = (asking: boolean) => {
+  const showQuestion = (asking: boolean) => {
     confirmLeave.hidden = !asking;
     controls.hidden = asking;
+  };
+  const askLeave = (asking: boolean) => {
+    showQuestion(asking);
     (asking ? stay : leave).focus();
   };
-  const leave = button(t("leave"), () => askLeave(true));
-  const stay = button(t("cancel"), () => askLeave(false));
+  const leave = button(t("leave"), () => askLeave(true), "quiet");
+  const stay = button(t("cancel"), () => askLeave(false), "main");
   const leaveNow = async () => {
     if (await attempt(generalError, () => participant!.leave())) {
-      announce(t("left"));
-      askLeave(false);
       close();
+      // Last, because a modal dialog that closes takes its news with it.
+      panel.announce(t("left"));
     }
   };
   controls.append(pause, showData, leave);
@@ -216,7 +230,7 @@ export function mountPanel(a: {
   const state = h("p", { class: "checkin-state" });
   const dismiss = button(t("dismiss"), () => {
     void attempt(generalError, () => participant!.leave()).then(close);
-  });
+  }, "main");
   const notice = h("div", { class: "checkin-notice", id: "checkin-notice" });
   notice.hidden = true;
   const details = button(t("details"), () => {
@@ -226,16 +240,8 @@ export function mountPanel(a: {
   details.setAttribute("aria-expanded", "false");
   details.setAttribute("aria-controls", notice.id);
 
-  panel.append(
-    h("div", { class: "checkin-head" }, heading, button(t("close"), () => close())),
-    state,
-    invited,
-    joined,
-    dismiss,
-    details,
-    notice,
-  );
-  document.body.append(h("div", { class: "checkin-ui" }, announcer, panel, launcher));
+  panel.body.append(state, invited, joined, dismiss, details, notice);
+  panel.element.after(launcher);
 
   // Showing the view.
 
@@ -248,10 +254,6 @@ export function mountPanel(a: {
     if (status === "over" || status === "removed" || status === "offline") return t(`short-${status}`);
     if (help !== "none") return t(`help-${help}`);
     return status === "paused" ? t("short-paused") : "";
-  }
-
-  function announce(text: string) {
-    announcer.textContent = text;
   }
 
   /** Elements stay while their message does, so that the focus stays on its button. */
@@ -268,7 +270,7 @@ export function mountPanel(a: {
         const remove = button(t("delete"), () => {
           message.focus();
           void attempt(messageError, () => participant!.deleteMessage(id));
-        });
+        }, "quiet");
         shown = { item: h("li", {}, state, h("span", { class: "checkin-message" }, text), remove), seen: state };
         items.set(id, shown);
         list.append(shown.item);
@@ -280,12 +282,12 @@ export function mountPanel(a: {
   function render() {
     const current = view();
     const { status, joined: isJoined, expiresAt, region, joining } = current;
-    const inPanel = panel.contains(document.activeElement);
+    const inPanel = panel.element.contains(document.activeElement);
 
     launcher.hidden = status === "none" && !failure;
     const short = summary(current);
-    launcher.textContent = short === "" ? t("title") : `${t("title")}: ${short}`;
-    if (launcher.hidden) panel.hidden = true;
+    setLabel(launcher, short === "" ? t("title") : `${t("title")}: ${short}`, "help");
+    if (launcher.hidden) close();
 
     invited.hidden = status !== "invited";
     joined.hidden = !isJoined;
@@ -309,10 +311,10 @@ export function mountPanel(a: {
     if (isJoined) {
       // A name that is being typed stays.
       if (current.name !== shownName) rename.value = shownName = current.name;
-      help.textContent = current.help === "none" ? t("help") : t(`help-${current.help}`);
+      setLabel(help, current.help === "none" ? t("help") : t(`help-${current.help}`));
       help.setAttribute("aria-disabled", String(current.help !== "none"));
       cancelHelp.hidden = current.help === "none";
-      pause.textContent = t(current.paused ? "resume" : "pause");
+      setLabel(pause, t(current.paused ? "resume" : "pause"));
       showMessages(current);
       if (!myData.hidden) data.textContent = JSON.stringify(participant!.data(), null, 2);
     } else {
@@ -320,36 +322,22 @@ export function mountPanel(a: {
     }
 
     // The part that had the focus can be gone.
-    if (inPanel && !panel.hidden && (!panel.contains(document.activeElement) || document.activeElement!.closest("[hidden]"))) {
-      heading.focus();
+    if (inPanel && panel.isOpen && (!panel.element.contains(document.activeElement) || document.activeElement!.closest("[hidden]"))) {
+      panel.title.focus();
     }
   }
 
   function show() {
-    panel.hidden = false;
-    launcher.setAttribute("aria-expanded", "true");
+    launcher.classList.add("checkin-away");
     render();
-    (view().status === "invited" && !joinForm.hidden ? joinName : heading).focus();
+    panel.open(view().status === "invited" && !joinForm.hidden ? joinName : undefined);
   }
-
-  function close() {
-    panel.hidden = true;
-    launcher.setAttribute("aria-expanded", "false");
-    if (!launcher.hidden) launcher.focus();
-  }
-
-  launcher.addEventListener("click", () => (panel.hidden ? show() : close()));
-  panel.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape") return;
-    event.stopPropagation();
-    close();
-  });
 
   let last = view();
   const seenCount = ({ messages }: View) => messages.filter((message) => message.seen).length;
   participant?.onChange((next) => {
-    if (summary(next) !== summary(last)) announce(summary(next) || (next.status === "sharing" ? t("state-sharing") : ""));
-    else if (seenCount(next) > seenCount(last)) announce(t("message-seen"));
+    if (summary(next) !== summary(last)) panel.announce(summary(next) || (next.status === "sharing" ? t("state-sharing") : ""));
+    else if (seenCount(next) > seenCount(last)) panel.announce(t("message-seen"));
     last = next;
     render();
   });
