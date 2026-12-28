@@ -121,6 +121,7 @@ for (const path of PAGES) {
     expect(joinLink).toContain("#checkin=");
     expect(trainerLink).toContain("#checkin-trainer=");
     await expect(page.getByText("opens everything and cannot be shown again")).toBeVisible();
+    await expect(page.getByText("The link also stays on the clipboard.")).toBeVisible();
 
     await button(page, "Copy trainer link").click();
     await expect(page.locator("body")).toHaveAttribute("data-copied", trainerLink);
