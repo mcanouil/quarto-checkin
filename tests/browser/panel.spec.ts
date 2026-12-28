@@ -109,6 +109,18 @@ test("a message shows Sent, then Seen, and can be deleted", async ({ page }) => 
   await expectState(page, { messages: [] });
 });
 
+test("a message that is typed but not sent stays in the browser", async ({ page }) => {
+  await join(page);
+  await field(page, "Message to the trainer").fill("Not yet");
+  // Another change goes to the relay, and the message does not go with it.
+  await field(page, "Name").fill("Grace");
+  await click(page, "Change name");
+  await expectState(page, { name: "Grace", messages: [], help: null });
+  await page.clock.runFor(60_000);
+  await page.goto("/first.html");
+  await expectState(page, { name: "Grace", place: expect.objectContaining({ title: "First module" }), messages: [], help: null });
+});
+
 test("markup in a name and a message stays text", async ({ page }) => {
   const markup = "<img src=x onerror=alert(1)>";
   const dialogs: string[] = [];
