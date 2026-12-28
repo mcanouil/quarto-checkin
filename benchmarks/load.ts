@@ -1,8 +1,9 @@
 // A load run with simulated participants, started by hand and never in CI:
-// OWNER_SECRET=<secret> npm run relay:load -- <url> [hours] [participants] [seconds between changes]
+// OWNER_SECRET=<secret> npm run relay:load -- <url> [hours] [participants] [seconds between changes] [seconds between questions]
 //
 // The first run creates a session and writes it to `.load-session.json`.
 // A later run with the same address uses that session again, and first looks for lost states.
+// Each participant also asks for the answer, as a browser does while a request for help waits.
 // The relay cannot read a content, so the run sends random bytes of the size of a 4 KiB state.
 import { readFile, writeFile } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -22,10 +23,10 @@ interface Saved {
   participants: (Person & { seq: number })[];
 }
 
-const [base, hours = 8, count = 40, interval = 60] = [process.argv[2], ...process.argv.slice(3).map(Number)];
+const [base, hours = 8, count = 40, interval = 60, askInterval = 60] = [process.argv[2], ...process.argv.slice(3).map(Number)];
 const secret = process.env.OWNER_SECRET;
 if (typeof base !== "string" || !URL.canParse(base) || !secret) {
-  console.error("Usage: OWNER_SECRET=<secret> npm run relay:load -- <url> [hours] [participants] [seconds]");
+  console.error("Usage: OWNER_SECRET=<secret> npm run relay:load -- <url> [hours] [participants] [seconds between changes] [seconds between questions]");
   process.exit(2);
 }
 
@@ -66,6 +67,8 @@ const delays: number[] = [];
 const refused: Record<string, number> = {};
 let sent = 0;
 let accepted = 0;
+let asked = 0;
+let answered = 0;
 let drops = 0;
 let over = false;
 
@@ -104,6 +107,8 @@ function report(): string {
     sent,
     accepted,
     received: delays.length,
+    asked,
+    answered,
     refused,
     drops,
     p50: at(0.5),
@@ -116,39 +121,66 @@ function report(): string {
 
 let socket = await connect();
 const end = Date.now() + hours * 3_600_000;
+
+function countRefusal(what: string, error: unknown): void {
+  const reason = error instanceof RelayFailure ? (error.code ?? "not-a-relay") : (error as Error).name;
+  refused[reason] = (refused[reason] ?? 0) + 1;
+  console.log(new Date().toISOString(), `${what} refused: ${reason}`);
+}
+
+/** Runs the work of one participant at each interval, from a random start, until the end. */
+async function repeat(seconds: number, work: () => Promise<void>): Promise<void> {
+  await sleep(Math.random() * seconds * 1000);
+  while (Date.now() < end) {
+    const next = Date.now() + seconds * 1000;
+    await work();
+    await sleep(Math.max(0, next - Date.now()));
+  }
+}
+
+async function send(participant: Saved["participants"][number]): Promise<void> {
+  const seq = Date.now();
+  const envelope: Envelope = {
+    version: PROTOCOL_VERSION,
+    participantId: participant.id,
+    publicKey: participant.publicKey,
+    seq,
+    nonce: random(12),
+    ciphertext: random(CONTENT_BYTES),
+  };
+  sent += 1;
+  sentAt.set(`${participant.id}:${seq}`, seq);
+  try {
+    await call(base as string, "PUT", `${path}/participants/${participant.id}`, participant.token, envelope);
+    accepted += 1;
+    participant.seq = seq;
+  } catch (error) {
+    countRefusal("send", error);
+  }
+}
+
+async function ask({ id, token, seq }: Saved["participants"][number]): Promise<void> {
+  // The relay does not know a participant before the first state.
+  if (seq === 0) return;
+  asked += 1;
+  try {
+    await call(base as string, "GET", `${path}/participants/${id}`, token);
+    answered += 1;
+  } catch (error) {
+    countRefusal("question", error);
+  }
+}
+
 const tick = setInterval(() => {
   console.log(new Date().toISOString(), report());
   void save(saved);
 }, 300_000);
 
 await Promise.all(
-  saved.participants.map(async (participant) => {
-    await sleep(Math.random() * interval * 1000);
-    while (Date.now() < end) {
-      const next = Date.now() + interval * 1000;
-      const seq = Date.now();
-      const envelope: Envelope = {
-        version: PROTOCOL_VERSION,
-        participantId: participant.id,
-        publicKey: participant.publicKey,
-        seq,
-        nonce: random(12),
-        ciphertext: random(CONTENT_BYTES),
-      };
-      sent += 1;
-      sentAt.set(`${participant.id}:${seq}`, seq);
-      try {
-        await call(base, "PUT", `${path}/participants/${participant.id}`, participant.token, envelope);
-        accepted += 1;
-        participant.seq = seq;
-      } catch (error) {
-        const reason = error instanceof RelayFailure ? (error.code ?? "not-a-relay") : (error as Error).name;
-        refused[reason] = (refused[reason] ?? 0) + 1;
-        console.log(new Date().toISOString(), `send refused: ${reason}`);
-      }
-      await sleep(Math.max(0, next - Date.now()));
-    }
-  }),
+  saved.participants.flatMap((participant) => [
+    repeat(interval, () => send(participant)),
+    repeat(askInterval, () => ask(participant)),
+  ]),
 );
 
 await sleep(3000);
