@@ -35,7 +35,7 @@ import { openStore } from "../store";
 import { type Person, startTrainer, type Trainer, type TrainerErrorKey, type TrainerView } from "../trainer";
 import type { Place } from "../../shared/protocol";
 import { takeCorners } from "./parts";
-import { button, formatDate, h, type Level, setLabel, submitButton, type Text, translator } from "./text";
+import { button, formatDate, h, type Level, placeText, setLabel, submitButton, type Text, translator } from "./text";
 
 /** How often the waiting times are written again. */
 const TICK = 15_000;
@@ -127,8 +127,6 @@ function steadily(root: HTMLElement, change: () => void): void {
     scroller.scrollTop += anchor.getBoundingClientRect().top - top;
   }
 }
-
-const placeText = ({ heading, title }: Place) => (heading === null ? title : `${heading} · ${title}`);
 
 function advance({ state }: Person): [number, number] {
   const { modules = [], boxes } = state.progress ?? {};

@@ -245,6 +245,7 @@
 /* Areas that open. */
 
 .checkin-area {
+  margin: 0;
   border-top: 1px solid var(--checkin-line);
 }
 
@@ -365,10 +366,14 @@ body:has(.checkin-launcher:not([hidden])):not(:has(#quarto-content)) {
   overflow-wrap: anywhere;
 }
 
-.checkin-status {
+.checkin-status,
+.checkin-with-icon {
   display: flex;
   gap: 0.35rem;
   align-items: center;
+}
+
+.checkin-status {
   font-size: 0.875em;
 }
 
@@ -398,6 +403,39 @@ body:has(.checkin-launcher:not([hidden])):not(:has(#quarto-content)) {
   }
 }
 
+.checkin-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.checkin-side :is(p, ul, dl, dd) {
+  margin: 0;
+}
+
+.checkin-wide {
+  width: 100%;
+}
+
+.checkin-centred {
+  margin-top: 0.5rem;
+  text-align: center;
+}
+
+.checkin-request {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.checkin-send {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
 .checkin-messages {
   list-style: none;
   padding: 0;
@@ -405,21 +443,60 @@ body:has(.checkin-launcher:not([hidden])):not(:has(#quarto-content)) {
 
 .checkin-messages li {
   display: flex;
-  gap: 0.5rem;
-  align-items: baseline;
-  margin-bottom: 0.25rem;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+  align-items: center;
+  border-top: 1px solid var(--checkin-line);
+  padding-block: 0.4rem;
 }
 
 .checkin-message {
-  flex: 1;
+  flex: 1 1 100%;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
 
-.checkin-side pre {
-  max-height: 12rem;
-  overflow: auto;
-  color: inherit;
+.checkin-messages li .checkin-button {
+  margin-left: auto;
+}
+
+/* A count in a heading. */
+.checkin-pill {
+  display: inline-block;
+  min-width: 1.6em;
+  border-radius: 1em;
+  background: var(--checkin-ink);
+  color: var(--checkin-paper);
+  font-size: 0.8em;
+  padding: 0.1em 0.5em;
+  text-align: center;
+}
+
+.checkin-tag {
+  display: inline-flex;
+  gap: 0.3rem;
+  align-items: center;
+  border: 1px solid var(--checkin-edge);
+  border-radius: var(--checkin-box);
+  font-size: 0.85em;
+  padding: 0 0.4em;
+}
+
+.checkin-facts {
+  overflow-wrap: anywhere;
+}
+
+.checkin-facts dt {
+  font-weight: 600;
+}
+
+.checkin-facts dd {
+  margin-bottom: 0.4rem;
+  white-space: pre-wrap;
+}
+
+.checkin-facts small {
+  display: block;
 }
 
 .checkin-announcer {

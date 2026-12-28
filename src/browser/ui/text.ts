@@ -1,4 +1,5 @@
 // The interface text, and the elements that the interface is made of.
+import type { Place } from "../../shared/protocol";
 import { icon, type IconName } from "./icons";
 
 export type Text = (key: string, values?: Record<string, string>) => string;
@@ -47,6 +48,9 @@ export function setLabel(button: HTMLButtonElement, label: string, iconName?: Ic
   else delete button.dataset.icon;
   button.replaceChildren(...(iconName ? [icon(iconName)] : []), label);
 }
+
+/** A page, and the part of it that the person is in. */
+export const placeText = ({ heading, title }: Place) => (heading === null ? title : `${heading} · ${title}`);
 
 export function formatDate(time: number): string {
   const lang = document.documentElement.lang || "en";

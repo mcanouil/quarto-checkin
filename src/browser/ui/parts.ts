@@ -12,7 +12,7 @@ export function area(title: string, ...children: Node[]): HTMLDetailsElement {
   );
 }
 
-export function note(iconName: IconName, ...children: Node[]): HTMLDivElement {
+export function note(iconName: IconName, ...children: (Node | string)[]): HTMLDivElement {
   return h("div", { class: "checkin-note" }, icon(iconName), h("div", { class: "checkin-note-content" }, ...children));
 }
 
