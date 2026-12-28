@@ -1,31 +1,4 @@
 // Entry point of checkin-trainer.js, which the filter adds only to a page with a `.checkin-trainer` div.
-/*!
- * The QR code comes from uqr.
- *
- * MIT License
- *
- * Copyright (c) Project Nayuki
- * Copyright (c) 2023 Anthony Fu <https://github.com/antfu>
- *
- * Permission is hereby granted, free of charge, to any person obtaining a copy
- * of this software and associated documentation files (the "Software"), to deal
- * in the Software without restriction, including without limitation the rights
- * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
- * copies of the Software, and to permit persons to whom the Software is
- * furnished to do so, subject to the following conditions:
- *
- * The above copyright notice and this permission notice shall be included in all
- * copies or substantial portions of the Software.
- *
- * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
- * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
- * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
- * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
- * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
- * SOFTWARE.
- */
-import { encode } from "uqr";
 import { systemClock } from "../clock";
 import { type CheckinConfig, readConfig, siteRoot } from "../config";
 import type { Link } from "../head";
@@ -34,7 +7,9 @@ import { RelayFailure, relayClient } from "../relay-client";
 import { openStore } from "../store";
 import { type Person, startTrainer, type Trainer, type TrainerErrorKey, type TrainerView } from "../trainer";
 import type { Place } from "../../shared/protocol";
-import { takeCorners } from "./parts";
+import { joinView } from "./join-view";
+import { copyLink, note, takeCorners } from "./parts";
+import { followBars, sidePanel } from "./side-panel";
 import { button, formatDate, h, type Level, placeText, setLabel, setText, submitButton, type Text, translator } from "./text";
 
 /** How often the waiting times are written again. */
@@ -84,19 +59,6 @@ function keyed<T, P extends { element: HTMLElement }>(
       next.map(([, part]) => part.element),
     );
   };
-}
-
-function qrCode(text: string, label: string): SVGSVGElement {
-  const { data, size } = encode(text, { border: 4 });
-  const svg = (name: string, attributes: Record<string, string>) => {
-    const element = document.createElementNS("http://www.w3.org/2000/svg", name);
-    for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
-    return element;
-  };
-  const image = svg("svg", { viewBox: `0 0 ${size} ${size}`, role: "img", "aria-label": label, class: "checkin-qr" });
-  const path = data.flatMap((row, y) => row.flatMap((dark, x) => (dark ? [`M${x} ${y}h1v1h-1z`] : []))).join("");
-  image.append(svg("rect", { width: String(size), height: String(size), fill: "#fff" }), svg("path", { d: path, fill: "#000" }));
-  return image as SVGSVGElement;
 }
 
 /** The nearest part of the page that scrolls, which in a dashboard is a card. */
@@ -156,25 +118,29 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
   let sort: Sort = "least-advanced";
   /** Kept only in this page: the trainer link cannot be made again. */
   let trainerLink: string | null = null;
-  let linksShown = false;
 
   const title = document.title;
   const known = new Set(view.people.flatMap((person) => (person.helpStatus === "none" ? [] : [person.state.help!.id])));
   let toldNotLive = false;
   let everLive = view.status === "live";
 
-  const announcer = h("div", { class: "checkin-announcer", role: "status" });
-  const failure = h("p", { class: "checkin-error", role: "alert" });
+  const errorText = () => h("p", { class: "checkin-error", role: "alert" });
 
-  async function attempt(action: () => Promise<unknown>): Promise<void> {
-    failure.textContent = "";
+  /** Runs one action, and shows in `error` why it failed. */
+  async function attempt(error: HTMLElement, action: () => Promise<unknown>): Promise<void> {
+    const show = (text: string) => steadily(root, () => setText(error, text));
+    show("");
     try {
       await action();
-    } catch (error) {
-      console.error(error);
-      failure.textContent = reason(t, error);
+    } catch (caught) {
+      console.error(caught);
+      show(reason(t, caught));
     }
   }
+
+  /** For the actions in the lists. It stays in view while the page scrolls. */
+  const listError = errorText();
+  listError.classList.add("checkin-sticky");
 
   /** A button that asks once before it acts. */
   function confirmed(label: string, yes: string, no: string, act: () => void, level?: Level, describedBy?: string) {
@@ -195,7 +161,8 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
     return h("span", {}, ask, group);
   }
 
-  const forget = () => button(t("trainer-forget"), () => void attempt(() => trainer.forgetSecret()));
+  const forget = (error: HTMLElement) =>
+    button(t("trainer-forget"), () => void attempt(error, () => trainer.forgetSecret()));
 
   // Without a session.
 
@@ -209,8 +176,9 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
   const overText = h("p", { class: "checkin-state" }, t("trainer-over"));
   const startButton = submitButton(t("trainer-start"), "main");
   const startForm = h("form", { novalidate: "" }, secretField, startButton);
-  const forgetAtStart = forget();
-  const start = h("div", {}, overText, startForm, forgetAtStart);
+  const startError = errorText();
+  const forgetAtStart = forget(startError);
+  const start = h("div", {}, overText, startForm, startError, forgetAtStart);
   startForm.addEventListener("submit", (event) => {
     event.preventDefault();
     const typed = view.secretKept ? undefined : secret.value.trim();
@@ -220,60 +188,125 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
       secret.focus();
       return;
     }
-    void attempt(async () => {
+    void attempt(startError, async () => {
       const links = await trainer.start(typed);
       secret.value = "";
       trainerLink = links.trainerLink;
-      linksShown = true;
       render();
     });
   });
 
-  // The links.
+  // The trainer link.
 
-  function linkField(label: string, copy: string) {
-    const input = h("input", { type: "text", readonly: "" });
-    const copied = h("span", { role: "status" });
-    const copyButton = button(copy, () => {
-      const select = () => {
-        input.select();
-        copied.textContent = t("trainer-copy-failed");
-      };
-      if (!navigator.clipboard) return select();
-      navigator.clipboard.writeText(input.value).then(() => (copied.textContent = t("trainer-copied")), select);
-    });
-    const element = h(
-      "div",
-      {},
-      h("label", { class: "checkin-field" }, label, input),
-      h("div", { class: "checkin-actions" }, copyButton, copied),
-    );
-    return { element, input };
-  }
-
-  const join = linkField(t("trainer-join-link"), t("trainer-copy-join"));
-  const code = h("div");
-  const joinBox = h("div", {}, join.element, code);
-  const own = linkField(t("trainer-own-link"), t("trainer-copy-own"));
-  const ownBox = h("div", {}, h("p", { class: "checkin-state" }, t("trainer-own-warning")), own.element);
-  ownBox.append(
+  const ownLink = h("input", { type: "text", readonly: "" });
+  const copyOwn = copyLink(t, t("trainer-copy-own"), { link: () => ownLink.value, select: () => ownLink.select() });
+  const ownField = h("div", {}, h("label", { class: "checkin-field" }, t("trainer-own-link"), ownLink), copyOwn.element);
+  const ownWarning = h("p", { class: "checkin-state" }, t("trainer-own-warning"));
+  const ownNote = note(
+    "warning",
+    ownWarning,
     confirmed(t("trainer-hide"), t("trainer-hide-yes"), t("trainer-hide-no"), () => {
       trainerLink = null;
       render();
     }),
   );
 
-  // The head.
+  // The bar and its notes.
 
-  const facts = h("p");
-  const status = h("p", { class: "checkin-state" });
-  const showLinks = button(t("trainer-join-link"), () => {
-    linksShown = !linksShown;
-    render();
+  const status = h("strong", { class: "checkin-with-icon" });
+  const facts = h("span");
+  const showJoin = button(t("trainer-join-link"), () => joinDialog.open(trainer.joinLink(), showJoin), "main", "join");
+  showJoin.setAttribute("aria-haspopup", "dialog");
+  const joinDialog = joinView(t, () => announce());
+  const showSession = button(
+    t("trainer-session"),
+    () => (sessionPanel.isOpen ? sessionPanel.close() : sessionPanel.open()),
+    "neutral",
+    "session",
+  );
+  const bar = h(
+    "div",
+    { class: "checkin-bar" },
+    h("div", {}, status, facts),
+    h("div", { class: "checkin-actions" }, showJoin, showSession),
+  );
+  const offline = note("offline", t("trainer-offline"));
+  offline.classList.add("checkin-error");
+  const unreadable = note("warning", "");
+  const unreadableText = unreadable.lastElementChild!;
+
+  // The session panel.
+
+  const sessionPanel = sidePanel({
+    id: "checkin-session",
+    title: t("trainer-session"),
+    closeLabel: t("close"),
+    opener: showSession,
+    onClose() {
+      askToEnd(false);
+      for (const error of [joiningError, secretKeptError, endError]) error.textContent = "";
+    },
   });
-  const joining = button("", () => void attempt(() => trainer.setJoining(!view.joining)));
-  const endSession = confirmed(t("trainer-end"), t("trainer-end-yes"), t("cancel"), () => void attempt(() => trainer.end()));
-  const unreadable = h("p", { class: "checkin-state" });
+
+  const joiningTitle = h("h3");
+  const joiningError = errorText();
+  const joining = button("", () => void attempt(joiningError, () => trainer.setJoining(!view.joining)));
+
+  const secretKeptError = errorText();
+  const forgetInSession = h(
+    "section",
+    {},
+    h("h3", {}, t("trainer-secret")),
+    h("p", {}, t("trainer-secret-text")),
+    forget(secretKeptError),
+    secretKeptError,
+  );
+
+  const endTitle = h("h3", { id: "checkin-session-end" });
+  const endError = errorText();
+  const end = button(t("trainer-end"), () => {
+    askToEnd(true);
+    cancelEnd.focus();
+  });
+  const cancelEnd = button(
+    t("cancel"),
+    () => {
+      askToEnd(false);
+      end.focus();
+    },
+    "main",
+  );
+  const confirmEnd = button(t("trainer-end-yes"), () => {
+    askToEnd(false);
+    end.focus();
+    void attempt(endError, () => trainer.end());
+  });
+  const endQuestion = h(
+    "div",
+    { class: "checkin-actions", role: "group", "aria-labelledby": endTitle.id },
+    cancelEnd,
+    confirmEnd,
+  );
+  function askToEnd(asking: boolean) {
+    end.hidden = asking;
+    endQuestion.hidden = !asking;
+    showEndTitle();
+  }
+  function showEndTitle() {
+    const count = String(view.people.length);
+    setText(endTitle, endQuestion.hidden ? t("trainer-end") : t("trainer-end-question", { count }));
+  }
+  askToEnd(false);
+
+  sessionPanel.body.append(
+    h(
+      "div",
+      { class: "checkin-groups" },
+      h("section", {}, joiningTitle, h("p", {}, t("trainer-joining-text")), joining, joiningError),
+      forgetInSession,
+      h("section", {}, endTitle, h("p", {}, t("trainer-end-text")), end, endQuestion, endError),
+    ),
+  );
 
   // The requests.
 
@@ -287,7 +320,7 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
       const waiting = h("span");
       const text = h("span", { class: "checkin-message" });
       const act = (label: string, run: () => Promise<void>, level?: Level) => {
-        const element = button(label, () => void attempt(run), level);
+        const element = button(label, () => void attempt(listError, run), level);
         element.setAttribute("aria-describedby", name.id);
         return element;
       };
@@ -363,7 +396,7 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
         t("trainer-remove"),
         t("trainer-remove-yes"),
         t("cancel"),
-        () => void attempt(() => trainer.remove(id)),
+        () => void attempt(listError, () => trainer.remove(id)),
         "quiet",
         name.id,
       );
@@ -387,7 +420,7 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
   // The messages.
 
   const messagesHeading = h("h2", { tabindex: "-1" });
-  const markAll = button(t("trainer-mark-all"), () => void attempt(() => trainer.markMessagesSeen()));
+  const markAll = button(t("trainer-mark-all"), () => void attempt(listError, () => trainer.markMessagesSeen()));
   const messageList = h("ul", { class: "checkin-messages" });
   interface Sent {
     key: string;
@@ -411,16 +444,14 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
     },
   );
 
-  const forgetInSession = forget();
   const session = h(
     "div",
     {},
-    facts,
-    status,
-    h("div", { class: "checkin-actions" }, showLinks, joining, endSession, forgetInSession),
-    joinBox,
-    ownBox,
+    bar,
+    ownNote,
+    offline,
     unreadable,
+    listError,
     helpHeading,
     helpList,
     everyone,
@@ -433,8 +464,9 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
   );
 
   takeCorners();
+  followBars();
   root.tabIndex = -1;
-  root.replaceChildren(announcer, failure, start, session);
+  root.replaceChildren(start, session);
 
   // Showing the view.
 
@@ -449,25 +481,36 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
   }
 
   function announce(): void {
+    // The join view can be on the wall. What happens in the meantime is told when it closes.
+    if (joinDialog.isOpen) {
+      everLive ||= view.status === "live";
+      return;
+    }
     const news = view.people.filter((p) => p.helpStatus === "waiting" && !known.has(p.state.help!.id));
     for (const person of news) known.add(person.state.help!.id);
     if (news.length > 0) {
-      announcer.textContent = news.map((p) => t("trainer-needs-help", { name: nameOf(p) })).join(" ");
+      sessionPanel.announce(news.map((p) => t("trainer-needs-help", { name: nameOf(p) })).join(" "));
     } else {
       // The page is not live for a moment after it opens, which is not worth telling.
       const notLive = view.status === "offline" || view.status === "polling";
       if (notLive ? !toldNotLive && everLive : view.status === "live" && toldNotLive) {
         toldNotLive = notLive;
-        announcer.textContent = statusText(view);
+        sessionPanel.announce(statusText(view));
       }
     }
     everLive ||= view.status === "live";
   }
 
   function render(): void {
-    const focused = root.contains(document.activeElement);
     const { people } = view;
     const active = view.status !== "none" && view.status !== "over";
+    if (!active) {
+      joinDialog.close();
+      sessionPanel.close();
+    }
+    const focused = document.activeElement;
+    const inPage = root.contains(focused);
+    const inPanel = sessionPanel.element.contains(focused);
 
     start.hidden = active;
     session.hidden = !active;
@@ -482,22 +525,21 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
 
     const ends = view.expiresAt === null ? "" : formatDate(view.expiresAt);
     setText(facts, t("trainer-facts", { count: String(people.length), date: ends }));
-    setText(status, statusText(view));
+    offline.hidden = view.status !== "offline";
+    if (view.status === "live") setLabel(status, statusText(view), "live");
+    else if (view.status === "offline") setLabel(status, t("short-offline"), "offline");
+    else setLabel(status, statusText(view), "clock");
+    setText(joiningTitle, t(view.joining ? "trainer-joining-open" : "trainer-joining-closed"));
     setLabel(joining, t(view.joining ? "trainer-close-joining" : "trainer-open-joining"));
+    showEndTitle();
     unreadable.hidden = view.unreadable === 0;
-    setText(unreadable, t("trainer-unreadable", { count: String(view.unreadable) }));
+    setText(unreadableText, t("trainer-unreadable", { count: String(view.unreadable) }));
 
-    showLinks.setAttribute("aria-expanded", String(linksShown));
-    joinBox.hidden = !linksShown;
-    if (active && linksShown && join.input.value !== trainer.joinLink()) {
-      join.input.value = trainer.joinLink();
-      code.replaceChildren(qrCode(join.input.value, t("trainer-qr")));
-    }
-    ownBox.hidden = trainerLink === null;
+    ownNote.hidden = trainerLink === null;
     // The field is not left in the page, so that a hidden link cannot be read from it.
-    if (trainerLink === null) own.element.remove();
-    else if (!own.element.isConnected) ownBox.firstElementChild!.after(own.element);
-    own.input.value = trainerLink ?? "";
+    if (trainerLink === null) ownField.remove();
+    else if (!ownField.isConnected) ownWarning.after(ownField);
+    ownLink.value = trainerLink ?? "";
 
     setText(helpHeading, t("trainer-help", { count: String(requests.length) }));
     showRequests(requests, (p) => p.id);
@@ -526,9 +568,10 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
     showMessages(messages, (m) => m.key);
 
     // The part that had the focus can be gone.
-    if (focused && (!root.contains(document.activeElement) || document.activeElement!.closest("[hidden]"))) {
-      root.focus({ preventScroll: true });
-    }
+    const now = document.activeElement;
+    const isGone = now === null || now === document.body || now.closest("[hidden]") !== null;
+    if (isGone && inPanel) sessionPanel.title.focus({ preventScroll: true });
+    else if (isGone && inPage) root.focus({ preventScroll: true });
   }
 
   // Many changes can arrive together, such as after "Mark all as seen", and one drawing covers them.

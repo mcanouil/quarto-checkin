@@ -38,7 +38,7 @@ function edgeOfBars(bars: Element[]): number {
 }
 
 /** Keeps `--checkin-top` at the edge of the bars. Returns a function that stops it. */
-function followBars(): () => void {
+export function followBars(): () => void {
   const sizes = new ResizeObserver(measure);
   let watched: Element[] = [];
 

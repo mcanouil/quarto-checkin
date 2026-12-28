@@ -1,6 +1,6 @@
 // The parts that the panel and the page of the trainer share.
 import { icon, type IconName } from "./icons";
-import { h } from "./text";
+import { button, h, type Text } from "./text";
 
 /** A part of the panel that opens and closes. It is closed at first. */
 export function area(title: string, ...children: Node[]): HTMLDetailsElement {
@@ -14,6 +14,23 @@ export function area(title: string, ...children: Node[]): HTMLDetailsElement {
 
 export function note(iconName: IconName, ...children: (Node | string)[]): HTMLDivElement {
   return h("div", { class: "checkin-note" }, icon(iconName), h("div", { class: "checkin-note-content" }, ...children));
+}
+
+/** A button that copies a link, and tells the result. If the browser refuses, the person can copy the selected link. */
+export function copyLink(t: Text, label: string, a: { link: () => string; select: () => void }) {
+  const result = h("span", { role: "status" });
+  const copy = button(label, () => {
+    const select = () => {
+      a.select();
+      result.textContent = t("trainer-copy-failed");
+    };
+    if (!navigator.clipboard) return select();
+    navigator.clipboard.writeText(a.link()).then(() => (result.textContent = t("trainer-copied")), select);
+  });
+  return {
+    element: h("div", { class: "checkin-actions" }, copy, result),
+    clear: () => (result.textContent = ""),
+  };
 }
 
 /**
