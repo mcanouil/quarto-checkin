@@ -1,0 +1,16 @@
+---
+title: page
+format: revealjs
+filters:
+  - checkin
+extensions:
+  checkin:
+    relay: https://checkin.example.workers.dev
+    privacy:
+      controller: Example Training
+      contact: privacy@example.org
+      legal-basis: consent
+---
+
+::: {.checkin-trainer}
+:::

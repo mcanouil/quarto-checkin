@@ -1,0 +1,12 @@
+---
+title: Trainer dashboard
+format:
+  dashboard:
+    respect-user-color-scheme: true
+    theme:
+      light: default
+      dark: [default, dark.scss]
+---
+
+::: {.checkin-trainer}
+:::
