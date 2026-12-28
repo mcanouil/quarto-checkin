@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   updates:
-    uses: mcanouil/quarto-workflows/.github/workflows/quarto-extensions-updates.yml@v2
+    uses: mcanouil/quarto-workflows/.github/workflows/quarto-extensions-updates.yml@4548ac2465f6e945e57aaddea3557b3af670714b # v2.13.0
     secrets: inherit
     permissions:
       contents: write
