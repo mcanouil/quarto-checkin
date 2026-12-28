@@ -5,7 +5,7 @@ set -uo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 work="$(mktemp -d)"
 trap 'rm -rf "${work}"' EXIT
-cp -R "${root}/_extensions" "${root}"/tests/render/*.qmd "${work}/"
+cp -R "${root}/_extensions" "${root}"/tests/render/*.{qmd,yml} "${work}/"
 cd "${work}" || exit 1
 
 failures=0
@@ -82,6 +82,12 @@ silent
 page_has '"join":"Rejoindre"'
 page_has '"leave":"Partir"'
 
+# The text can come from a file, too.
+render language-file 0
+silent
+page_has '"join":"Rejoindre"'
+page_has '"leave":"Partir"'
+
 for key in controller contact legal-basis; do
 	render "stop-privacy-${key}" 1
 	says "extensions.checkin.privacy.${key}"
@@ -126,12 +132,15 @@ done
 # A page below the root of a website points back to it.
 mkdir -p site/pages
 cp -R _extensions site/
-printf 'project:\n  type: website\n' >site/_quarto.yml
+printf 'project:\n  type: website\nlanguage:\n  checkin-join: "From the project"\n' >site/_quarto.yml
+printf 'language:\n  checkin-leave: "From the folder"\n' >site/pages/_metadata.yml
 cp ok-localhost.qmd site/pages/page.qmd
 name="project"
 html="site/_site/pages/page.html"
 log="$(quarto render site 2>&1)" || fail "the project does not render"
 page_has '"root":"../"'
+page_has '"join":"From the project"'
+page_has '"leave":"From the folder"'
 
 if [[ "${failures}" -gt 0 ]]; then
 	echo "${failures} check(s) failed."
