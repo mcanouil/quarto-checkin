@@ -135,6 +135,19 @@ describe("joining", () => {
     expect(participant.view.lastChange).toBeGreaterThan(taken);
   });
 
+  test("a participant that was stored without the time of the last state has no time until the next one", async () => {
+    await joined();
+    for (const [key, record] of browser.records) {
+      const { deliveredAt, ...stored } = record as { deliveredAt: number };
+      browser.records.set(key, stored);
+    }
+    const participant = await open();
+    expect(participant.view.lastChange).toBe(0);
+    await participant.askHelp();
+    await settle();
+    expect(participant.view.lastChange).toBe(clock.now());
+  });
+
   test("sends the name, the place and the progress", async () => {
     const participant = await joined();
     expect(participant.view).toMatchObject({ status: "sharing", name: "Ada" });

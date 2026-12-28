@@ -59,7 +59,7 @@ export interface View {
   expiresAt: number | null;
   region: string | null;
   joining: boolean;
-  /** As the trainer page has it, and 0 before joining. */
+  /** As the trainer page has it, and 0 when this browser does not know it. */
   lastChange: number;
   /** What the trainer page puts after the name if another person has the same one. */
   tag: string;
@@ -98,8 +98,8 @@ interface Session {
   expiresAt: number;
   region: string;
   joining: boolean;
-  /** When the last state that the relay took was sent, and 0 before the first one. */
-  deliveredAt: number;
+  /** When the last state that the relay took was sent. A record of an earlier version has none. */
+  deliveredAt?: number;
   /** Made at the first try to join, and used again by the next one. */
   person: Person | null;
   name: string;
@@ -273,7 +273,7 @@ export async function startParticipant(a: {
       expiresAt,
       region,
       joining,
-      lastChange: session.deliveredAt,
+      lastChange: session.deliveredAt ?? 0,
       tag: tagOf(session.person!.id),
     };
   }
@@ -517,7 +517,7 @@ export async function startParticipant(a: {
       phase: "joined",
       expiresAt,
       sent: Math.max(current.sent, version),
-      deliveredAt: Math.max(current.deliveredAt, session.sentAt),
+      deliveredAt: Math.max(current.deliveredAt ?? 0, session.sentAt),
     }));
     if (kept) return receive(session, answer);
     // The person left while this send was on its way, so it brought the row back.
@@ -639,7 +639,6 @@ export async function startParticipant(a: {
       taken: 0,
       sent: 0,
       sentAt: 0,
-      deliveredAt: 0,
       leavingUntil: 0,
     };
   }

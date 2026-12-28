@@ -189,7 +189,10 @@ export function mountPanel(a: {
       ...values.map((value) => h("dd", {}, ...value)),
     ];
     const done = progress?.modules.filter((module) => module.total > 0 && module.opened >= module.total).length ?? 0;
-    const quiet = paused ? t("data-quiet-paused") : t("data-quiet-from", { date: formatDate(quietFrom(lastChange)) });
+    const known = lastChange > 0;
+    const quiet = paused
+      ? t("data-quiet-paused")
+      : known && t("data-quiet-from", { date: formatDate(quietFrom(lastChange)) });
     return [
       ...entry(t("name"), [name]),
       ...entry(t("data-page"), [place ? placeText(place) : t("trainer-not-shared")]),
@@ -200,8 +203,8 @@ export function mountPanel(a: {
         t("data-messages"),
         ...(messages.length === 0 ? [[t("none")]] : messages.map(({ text, place }) => [text, from(place)])),
       ),
-      ...entry(t("trainer-column-change"), [formatDate(lastChange)]),
-      ...entry(t("data-quiet", { mark: t("trainer-quiet") }), [quiet]),
+      ...(known ? entry(t("trainer-column-change"), [formatDate(lastChange)]) : []),
+      ...(quiet ? entry(t("data-quiet", { mark: t("trainer-quiet") }), [quiet]) : []),
       ...entry(t("data-tag"), [t("data-tag-text", { tag })]),
     ];
   }

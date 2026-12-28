@@ -287,6 +287,29 @@ test("Leave asks once, then the relay has no row", async ({ page }) => {
   expect(await session.rows()).toEqual([]);
 });
 
+test("a participant that was stored without the time of the last state shows no time", async ({ page }) => {
+  await join(page);
+  await page.evaluate(async () => {
+    const done = <T>(request: IDBRequest<T>) =>
+      new Promise<T>((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+    const [{ name }] = (await indexedDB.databases()) as [IDBDatabaseInfo];
+    const database = await done(indexedDB.open(name!));
+    const records = () => database.transaction("records", "readwrite").objectStore("records");
+    const { deliveredAt, ...stored } = await done(records().get("participant"));
+    await done(records().put(stored, "participant"));
+    database.close();
+  });
+  await page.reload();
+  await launcher(page).click();
+  await openArea(page, "What your trainer sees");
+  await expect(fact(page, "Name")).toHaveText("Ada");
+  await expect(facts(page)).not.toContainText("Last change");
+  await expect(facts(page)).not.toContainText("“quiet” mark");
+});
+
 test("paused, offline and over each have their own text", async ({ context, page }) => {
   await join(page);
   await click(page, "Pause sharing");

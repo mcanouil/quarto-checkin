@@ -297,8 +297,10 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
   );
   function showEndTitle() {
     const count = view.people.length;
-    const question = () => t(countedKey("trainer-end-question", count), { count: String(count) });
-    setText(endTitle, end.asking ? question() : t("trainer-end"));
+    setText(
+      endTitle,
+      end.asking ? t(countedKey("trainer-end-question", count), { count: String(count) }) : t("trainer-end"),
+    );
   }
   showEndTitle();
 
