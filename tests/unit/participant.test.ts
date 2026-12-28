@@ -9,6 +9,9 @@ import { FakeBrowser, FakeClock, FakePage, FakeProvider, FakeRelay, settle, toge
 
 const SECOND = 1000;
 const HOUR = 3_600_000;
+/** docs/limits.qmd gives these two numbers. */
+const FULL_SESSION_WAITING_8_HOURS = 50_000;
+const BUSY_PARTICIPANT_PER_HOUR = 240;
 
 let clock: FakeClock;
 let relay: FakeRelay;
@@ -511,14 +514,14 @@ describe("answers", () => {
       course.tick();
       await clock.advance(5 * SECOND);
     }
-    expect(relay.calls.length - before).toBeLessThanOrEqual(240);
+    expect(relay.calls.length - before).toBeLessThanOrEqual(BUSY_PARTICIPANT_PER_HOUR);
   });
 
   test("a full session that waits for 8 hours uses half of the free daily requests of Cloudflare", async () => {
     const participant = await joined();
     await participant.askHelp("It fails");
     await clock.advance(8 * HOUR);
-    expect(relay.calls.length * LIMITS.participants).toBeLessThanOrEqual(50_000);
+    expect(relay.calls.length * LIMITS.participants).toBeLessThanOrEqual(FULL_SESSION_WAITING_8_HOURS);
   });
 
   test("a message waits until it is seen", async () => {

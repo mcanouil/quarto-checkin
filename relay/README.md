@@ -36,7 +36,8 @@ Each one sends one state a minute, and also asks for the answer of the trainer o
 OWNER_SECRET=<secret> npm run relay:load -- <url>
 ```
 
-With these values, the run makes about 38,400 requests, which is 38% of the 100,000 daily requests of the Cloudflare free plan.
+By calculation, these values give about 38,400 requests, which is 38% of the 100,000 daily requests of the Cloudflare free plan.
+This figure is an upper bound, and it was not measured on Cloudflare.
 A real participant asks only while a request for help or a message waits, and a send replaces a question.
 
 You can add the number of hours, participants, seconds between sends and seconds between questions after the address.
