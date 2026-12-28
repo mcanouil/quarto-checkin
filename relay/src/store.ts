@@ -3,6 +3,9 @@ import { type Envelope, type ErrorCode, LIMITS, type StoredState } from "../../s
 
 const MINUTE = 60_000;
 
+/** New participants in the life of a session. A departure frees a place, but not a join. */
+export const JOINS = 300;
+
 /** An error for the client. The message tells what to do, and never holds a token, an ID or content. */
 export class Refusal extends Error {
   constructor(
@@ -18,6 +21,7 @@ type SessionRow = {
   trainer_token_hash: string;
   expires_at: number;
   joining: number;
+  departed: number;
 };
 
 type ParticipantRow = {
@@ -61,7 +65,8 @@ export class SessionStore {
         public_key TEXT NOT NULL,
         trainer_token_hash TEXT NOT NULL,
         expires_at INTEGER NOT NULL,
-        joining INTEGER NOT NULL
+        joining INTEGER NOT NULL,
+        departed INTEGER NOT NULL
       );
       CREATE TABLE participants (
         id TEXT PRIMARY KEY,
@@ -73,7 +78,7 @@ export class SessionStore {
       ) WITHOUT ROWID;
       CREATE TABLE blocked (id TEXT PRIMARY KEY) WITHOUT ROWID;
     `);
-    sql.exec("INSERT INTO session VALUES (?, ?, ?, 1)", a.publicKey, a.trainerTokenHash, a.expiresAt);
+    sql.exec("INSERT INTO session VALUES (?, ?, ?, 1, 0)", a.publicKey, a.trainerTokenHash, a.expiresAt);
     this.storage.setAlarm(a.expiresAt);
   }
 
@@ -140,7 +145,9 @@ export class SessionStore {
   }
 
   remove(participantId: string, block: boolean): void {
-    this.storage.sql.exec("DELETE FROM participants WHERE id = ?", participantId);
+    const gone = this.storage.sql.exec("DELETE FROM participants WHERE id = ? RETURNING id", participantId).toArray();
+    // Counted here and not at the join, so that a send writes one row.
+    if (gone.length > 0) this.storage.sql.exec("UPDATE session SET departed = departed + 1");
     if (block) this.storage.sql.exec("INSERT OR IGNORE INTO blocked VALUES (?)", participantId);
     this.#sends.delete(participantId);
   }
@@ -179,12 +186,16 @@ export class SessionStore {
   }
 
   #refuseNew(): void {
-    if (!this.info()?.joining) {
+    const session = this.#session();
+    if (session?.joining !== 1) {
       throw new Refusal("closed", "The session takes no new participants. Ask the trainer to open it.");
     }
     const { count } = this.storage.sql.exec<{ count: number }>("SELECT count(*) AS count FROM participants").one();
     if (count >= LIMITS.participants) {
       throw new Refusal("full", `The session is full, with ${LIMITS.participants} participants.`);
+    }
+    if (count + session.departed >= JOINS) {
+      throw new Refusal("full", `The session reached its limit of ${JOINS} joins. Ask the trainer to start a new one.`);
     }
   }
 

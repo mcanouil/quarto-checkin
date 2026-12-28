@@ -112,6 +112,7 @@ The trainer token is 32 bytes of HKDF-SHA-256 from the private key of the traine
 - The first state of a participant ID sets its token. Later requests for that ID need the same token.
 - The `seq` of a state must be higher than the stored one. The `seq` of an answer must not be lower than the stored one.
 - A session holds 100 participants at most.
+- A session accepts 300 joins at most. A participant who leaves or is removed does not give a join back. After that, a new participant ID gets `full`.
 - A request body holds 98,304 bytes at most.
 - A participant can send 30 states a minute.
 - If `joining` is `false`, a new participant ID gets `closed`. Known participants continue to send.
