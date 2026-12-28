@@ -15,12 +15,14 @@ const STATE_FILE = ".load-session.json";
 /** A 4 KiB bucket and the AES-GCM tag. */
 const CONTENT_BYTES = 4096 + 16;
 
+/** `seq` is the last one that the relay accepted, or 0. */
+type Participant = Person & { seq: number };
+
 interface Saved {
   base: string;
   sessionId: string;
   token: string;
-  /** `seq` is the last one that the relay accepted, or 0. */
-  participants: (Person & { seq: number })[];
+  participants: Participant[];
 }
 
 const [base, hours = 8, count = 40, interval = 60, askInterval = 60] = [process.argv[2], ...process.argv.slice(3).map(Number)];
@@ -138,7 +140,7 @@ async function repeat(seconds: number, work: () => Promise<void>): Promise<void>
   }
 }
 
-async function send(participant: Saved["participants"][number]): Promise<void> {
+async function send(participant: Participant): Promise<void> {
   const seq = Date.now();
   const envelope: Envelope = {
     version: PROTOCOL_VERSION,
@@ -159,7 +161,7 @@ async function send(participant: Saved["participants"][number]): Promise<void> {
   }
 }
 
-async function ask({ id, token, seq }: Saved["participants"][number]): Promise<void> {
+async function ask({ id, token, seq }: Participant): Promise<void> {
   // The relay does not know a participant before the first state.
   if (seq === 0) return;
   asked += 1;
