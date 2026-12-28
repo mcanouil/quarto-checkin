@@ -6,6 +6,7 @@ description: "The Checkin trainer page of this website, which starts a session o
 
 This is the trainer page as your website shows it.
 To start a session here, you need the owner secret of the relay of this website, which is private.
+To see the page with invented participants, [try the simulated session](try-trainer.qmd).
 To run your own sessions, [deploy your own relay](deploy.qmd).
 
 ::: {.checkin-trainer}

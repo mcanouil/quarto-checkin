@@ -10,6 +10,8 @@ const root = fileURLToPath(new URL("../..", import.meta.url));
 const work = mkdtempSync(join(tmpdir(), "checkin-site-"));
 cpSync(join(root, "tests/browser/site"), work, { recursive: true });
 cpSync(join(root, "_extensions"), join(work, "_extensions"), { recursive: true });
+// The demonstration of the documentation website is tested as it is published.
+for (const file of ["try-trainer.qmd", "assets/trainer-demo.js"]) cpSync(join(root, "docs", file), join(work, file));
 execFileSync("quarto", ["render", work], { stdio: "inherit" });
 
 serve((path) => join(work, "_site", path));

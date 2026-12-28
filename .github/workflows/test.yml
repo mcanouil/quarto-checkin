@@ -37,8 +37,8 @@ jobs:
       - name: Check that the committed build is up to date
         run: |
           npm run build
-          if [[ -n "$(git status --porcelain -- _extensions)" ]]; then
-            git status --short -- _extensions
+          if [[ -n "$(git status --porcelain -- _extensions docs/assets)" ]]; then
+            git status --short -- _extensions docs/assets
             echo "::error::Run 'npm run build' and commit the result."
             exit 1
           fi

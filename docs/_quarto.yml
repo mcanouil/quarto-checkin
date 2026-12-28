@@ -79,6 +79,8 @@ website:
       - text: "---"
       - href: try.qmd
         text: "Try the participant panel"
+      - href: try-trainer.qmd
+        text: "Try the trainer page"
       - href: trainer.qmd
         text: "Trainer page"
       - text: "---"
