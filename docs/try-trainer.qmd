@@ -1,0 +1,32 @@
+---
+title: "Try the trainer page"
+subtitle: "A simulated session that runs in your browser."
+description: "A demonstration of the Checkin trainer page, with invented participants and no relay."
+extensions:
+  checkin:
+    # A reserved name that no server can have. The script of this page answers in its place.
+    relay: https://checkin-demo.invalid
+---
+
+This page shows the trainer page during a workshop.
+The session is simulated: the participants are invented, and nothing that you do here leaves your browser.
+
+1. Type `demo` as the owner secret.
+2. Select "Start session".
+3. Answer the requests for help, and read the messages.
+
+The participants continue to work while you watch.
+If you reload the page, the session is over and you can start a new one.
+
+::: {.checkin-trainer}
+:::
+
+## What the simulation leaves out
+
+Nobody can join this session, so its join link and its trainer link open nothing.
+To see the page of a participant, [try the participant panel](try.qmd).
+To run a real session, [deploy your own relay](deploy.qmd).
+
+```{=html}
+<script src="assets/trainer-demo.js"></script>
+```

@@ -28,6 +28,7 @@ anchor-sections: false
 
 [Get started](#quick-start){.btn .btn-primary .btn-lg}
 [Try the panel](try.qmd){.btn .btn-outline-primary .btn-lg}
+[Try the trainer page](try-trainer.qmd){.btn .btn-outline-primary .btn-lg}
 
 :::
 
