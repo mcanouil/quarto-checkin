@@ -23,6 +23,7 @@ import {
   type Progress,
 } from "../shared/protocol";
 import type { Clock } from "./clock";
+import { tagOf } from "./derived";
 import type { Link } from "./head";
 import type { Page } from "./page";
 import { currentProvider, onProgress } from "./progress";
@@ -58,6 +59,10 @@ export interface View {
   expiresAt: number | null;
   region: string | null;
   joining: boolean;
+  /** As the trainer page has it, and 0 before joining. */
+  lastChange: number;
+  /** What the trainer page puts after the name if another person has the same one. */
+  tag: string;
 }
 
 /** A change resolves once it is stored. The view then tells whether it has reached the relay. */
@@ -93,6 +98,8 @@ interface Session {
   expiresAt: number;
   region: string;
   joining: boolean;
+  /** When the last state that the relay took was sent, and 0 before the first one. */
+  deliveredAt: number;
   /** Made at the first try to join, and used again by the next one. */
   person: Person | null;
   name: string;
@@ -149,6 +156,8 @@ export const NO_VIEW: View = {
   expiresAt: null,
   region: null,
   joining: false,
+  lastChange: 0,
+  tag: "",
 };
 
 export const fitsLength = (text: string, longest: number) => text !== "" && text.length <= longest;
@@ -264,6 +273,8 @@ export async function startParticipant(a: {
       expiresAt,
       region,
       joining,
+      lastChange: session.deliveredAt,
+      tag: tagOf(session.person!.id),
     };
   }
 
@@ -506,6 +517,7 @@ export async function startParticipant(a: {
       phase: "joined",
       expiresAt,
       sent: Math.max(current.sent, version),
+      deliveredAt: Math.max(current.deliveredAt, session.sentAt),
     }));
     if (kept) return receive(session, answer);
     // The person left while this send was on its way, so it brought the row back.
@@ -627,6 +639,7 @@ export async function startParticipant(a: {
       taken: 0,
       sent: 0,
       sentAt: 0,
+      deliveredAt: 0,
       leavingUntil: 0,
     };
   }

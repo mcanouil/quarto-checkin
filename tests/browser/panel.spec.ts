@@ -201,7 +201,13 @@ test("What your trainer sees tells the content in words", async ({ page }) => {
     await expect(message).toContainText(title);
   }
 
+  const [row] = await session.rows();
+  await expect(fact(page, "Last change")).toHaveText(/^\d+ \w+ at \d\d:\d\d$/);
+  await expect(fact(page, "“quiet” mark")).toHaveText(/^Shown from \d+ \w+ at \d\d:\d\d, if nothing changes\.$/);
+  await expect(fact(page, "Short code")).toContainText(`A short code that starts with ${row!.participantId.slice(0, 2)},`);
+
   await click(page, "Pause sharing");
+  await expect(fact(page, "“quiet” mark")).toHaveText("Not while sharing is paused.");
   for (const name of ["Page", "Boxes", "Modules"]) await expect(fact(page, name)).toHaveText("Not shared");
   await expect(fact(page, "Request for help")).toContainText(title);
   await expect(facts(page).locator("dd", { hasText: "It fails" })).toContainText(title);

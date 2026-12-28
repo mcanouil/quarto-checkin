@@ -2,6 +2,7 @@
 import { SealError } from "../../shared/crypto";
 import { LIMITS, type ParticipantState } from "../../shared/protocol";
 import type { CheckinConfig } from "../config";
+import { quietFrom } from "../derived";
 import { fitsLength, NO_VIEW, type Participant, type View } from "../participant";
 import { RelayFailure } from "../relay-client";
 import { relayText } from "./failure";
@@ -168,31 +169,40 @@ export function mountPanel(a: {
   let shownData = "";
   function showData() {
     const data = participant!.data();
+    const { lastChange, tag } = view();
     // The time of the next send changes each time, and the list does not show it.
-    const key = JSON.stringify({ ...data, sentAt: 0 });
+    const key = JSON.stringify([{ ...data, sentAt: 0 }, lastChange, tag]);
     if (key === shownData) return;
     shownData = key;
-    facts.replaceChildren(...factsOf(data));
+    facts.replaceChildren(...factsOf(data, lastChange, tag));
   }
 
-  function factsOf({ name, place, progress, help, messages }: ParticipantState): HTMLElement[] {
+  function factsOf(
+    { name, paused, place, progress, help, messages }: ParticipantState,
+    lastChange: number,
+    tag: string,
+  ): HTMLElement[] {
     const of = (done: number, total: number) => t("trainer-of", { done: String(done), total: String(total) });
     const from = (page: Parameters<typeof placeText>[0]) => h("small", {}, t("sent-from", { page: placeText(page) }));
-    const entry = (key: string, ...values: (Node | string)[][]) => [
-      h("dt", {}, t(key)),
+    const entry = (label: string, ...values: (Node | string)[][]) => [
+      h("dt", {}, label),
       ...values.map((value) => h("dd", {}, ...value)),
     ];
     const done = progress?.modules.filter((module) => module.total > 0 && module.opened >= module.total).length ?? 0;
+    const quiet = paused ? t("data-quiet-paused") : t("data-quiet-from", { date: formatDate(quietFrom(lastChange)) });
     return [
-      ...entry("name", [name]),
-      ...entry("data-page", [place ? placeText(place) : t("trainer-not-shared")]),
-      ...entry("data-boxes", [progress ? of(progress.boxes.ticked, progress.boxes.total) : t("trainer-not-shared")]),
-      ...entry("data-modules", [progress ? of(done, progress.modules.length) : t("trainer-not-shared")]),
-      ...entry("data-help", help ? [from(help.place)] : [t("none")]),
+      ...entry(t("name"), [name]),
+      ...entry(t("data-page"), [place ? placeText(place) : t("trainer-not-shared")]),
+      ...entry(t("data-boxes"), [progress ? of(progress.boxes.ticked, progress.boxes.total) : t("trainer-not-shared")]),
+      ...entry(t("data-modules"), [progress ? of(done, progress.modules.length) : t("trainer-not-shared")]),
+      ...entry(t("data-help"), help ? [from(help.place)] : [t("none")]),
       ...entry(
-        "data-messages",
+        t("data-messages"),
         ...(messages.length === 0 ? [[t("none")]] : messages.map(({ text, place }) => [text, from(place)])),
       ),
+      ...entry(t("trainer-column-change"), [formatDate(lastChange)]),
+      ...entry(t("data-quiet", { mark: t("trainer-quiet") }), [quiet]),
+      ...entry(t("data-tag"), [t("data-tag-text", { tag })]),
     ];
   }
 
