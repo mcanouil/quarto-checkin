@@ -17,6 +17,33 @@ description: "Limits of a Checkin session, what the extension does not do, and a
 
 : Limits of a session. {.striped .hover tbl-colwidths="[40,60]"}
 
+## Capacity of the free plan
+
+The free plan of Cloudflare gives your account 100,000 requests a day.
+All the sessions on the account share them, and the count starts again at 00:00 UTC.
+After the last request, every session is offline until then.
+
+The number of requests depends on what the participants do:
+
+| Participant | Requests |
+| --- | --- |
+| Changes nothing, and waits for no answer | None |
+| Waits for an answer, with the page visible | 4 a minute for two minutes, then 1 a minute |
+| Changes page, heading or progress all the time | 4 a minute at most |
+
+: Requests of one participant. {.striped .hover tbl-colwidths="[60,40]"}
+
+A new page, and the permission that the browser asks from the relay before a request, add a few more.
+
+These figures come from calculation, not from a measurement:
+
+- 100 participants who all wait for an answer for 8 hours use about 49,000 requests.
+- 100 participants who all change something every 15 seconds use the 100,000 requests in about 4 hours. 50 such participants use them in about 8 hours.
+
+A request for help waits until you select "Done", and a message waits until you mark it as seen.
+Answer both to save requests.
+If you expect several large sessions on the same day, use the paid plan of Cloudflare.
+
 ## Not included
 
 - A space that all participants can read.
