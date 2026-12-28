@@ -35,10 +35,11 @@ The number of requests depends on what the participants do:
 
 A new page, and the permission that the browser asks from the relay before a request, add a few more.
 
-These figures come from calculation, not from a measurement:
+These figures are arithmetic from the request counts in the tests of Checkin, not a load run on Cloudflare:
 
-- 100 participants who all wait for an answer for 8 hours use about 49,000 requests.
-- 100 participants who all change something every 15 seconds use the 100,000 requests in about 4 hours. 50 such participants use them in about 8 hours.
+- 100 participants who all wait for an answer for 8 hours use fewer than 50,000 requests.
+- 100 participants who all change something all the time make 24,000 requests an hour, and use the 100,000 requests in about 4 hours.
+- 50 such participants use them in about 8 hours.
 
 A request for help waits until you select "Done", and a message waits until you mark it as seen.
 Answer both to save requests.
