@@ -62,7 +62,7 @@ The browser encrypts all of this with AES-256-GCM, with a key that only that par
 
 | Right | How |
 | --- | --- |
-| Access and portability | "My data" shows what the browser sends, and downloads it as JSON. |
+| Access and portability | "What your trainer sees" shows what the browser sends, and "Download my data" downloads it as JSON. |
 | Correction | The participant changes their name, or deletes a message. |
 | Erasure, objection, withdrawal of consent | "Leave". |
 | Restriction | "Pause sharing" stops the place and progress. Help and messages still work. |

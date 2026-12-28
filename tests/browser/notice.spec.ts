@@ -12,10 +12,10 @@ const items = {
 };
 
 const names = {
-  en: { details: "Details", join: "Join" },
-  fr: { details: "Détails", join: "Rejoindre" },
-  de: { details: "Details", join: "Beitreten" },
-  es: { details: "Detalles", join: "Unirse" },
+  en: { details: "How your data is used", join: "Join", myData: "What your trainer sees", download: "Download my data" },
+  fr: { details: "Comment vos données sont utilisées", join: "Rejoindre", myData: "Ce que voit votre formateur", download: "Télécharger mes données" },
+  de: { details: "Wie Ihre Daten verwendet werden", join: "Teilnehmen", myData: "Was gesehen wird", download: "Meine Daten herunterladen" },
+  es: { details: "Cómo se usan sus datos", join: "Unirse", myData: "Lo que ve su formador", download: "Descargar mis datos" },
 };
 
 /** The interface text of one language, as checkin.lua writes it. */
@@ -47,7 +47,7 @@ async function show(page: Page, language: keyof typeof items, privacy: Partial<C
   );
   await page.goto(session.joinLink("/setup.html"));
   const panel = page.getByRole("dialog");
-  await panel.getByRole("button", { name: names[language].details }).click();
+  await panel.locator("summary", { hasText: names[language].details }).click();
   return { panel, notice: panel.locator(".checkin-notice") };
 }
 
@@ -64,6 +64,9 @@ for (const language of ["en", "fr", "de", "es"] as const) {
     await expect(notice).toContainText("privacy@example.org");
     await expect(notice.getByRole("link")).toHaveAttribute("href", "https://www.cloudflare.com/cloudflare-customer-dpa/");
     await expect(notice).not.toContainText("{");
+    for (const label of [names[language].myData, names[language].download]) await expect(notice).toContainText(label);
+    await expect(notice.page().locator(`summary:has-text("${names[language].myData}")`)).toBeAttached();
+    await expect(notice.page().locator(`button:text-is("${names[language].download}")`)).toBeAttached();
   });
 }
 
@@ -88,7 +91,5 @@ test("the notice stays available after joining", async ({ page }) => {
   await panel.getByRole("textbox", { name: "Name" }).fill("Ada");
   await panel.getByRole("button", { name: "Join", exact: true }).click();
   await expect(panel.getByRole("button", { name: "Leave" })).toBeVisible();
-  const details = panel.getByRole("button", { name: "Details" });
-  if ((await details.getAttribute("aria-expanded")) !== "true") await details.click();
   await expect(panel.locator(".checkin-notice")).toContainText("Your rights");
 });

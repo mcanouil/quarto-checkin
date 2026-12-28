@@ -34,7 +34,8 @@ import { RelayFailure, relayClient } from "../relay-client";
 import { openStore } from "../store";
 import { type Person, startTrainer, type Trainer, type TrainerErrorKey, type TrainerView } from "../trainer";
 import type { Place } from "../../shared/protocol";
-import { button, formatDate, h, type Text, translator } from "./text";
+import { takeCorners } from "./parts";
+import { button, formatDate, h, type Level, placeText, setLabel, setText, submitButton, type Text, translator } from "./text";
 
 /** How often the waiting times are written again. */
 const TICK = 15_000;
@@ -42,10 +43,6 @@ const TICK = 15_000;
 const WITH_REQUEST = 1000;
 
 type Sort = "least-advanced" | "name" | "last-change";
-
-function setText(element: Element, text: string): void {
-  if (element.textContent !== text) element.textContent = text;
-}
 
 /** Puts the children in this order. The one with the focus is not moved, because a move takes the focus away. */
 function arrange(parent: Element, wanted: Element[]): void {
@@ -127,8 +124,6 @@ function steadily(root: HTMLElement, change: () => void): void {
   }
 }
 
-const placeText = ({ heading, title }: Place) => (heading === null ? title : `${heading} · ${title}`);
-
 function advance({ state }: Person): [number, number] {
   const { modules = [], boxes } = state.progress ?? {};
   const opened = modules.reduce((sum, module) => sum + module.opened, 0);
@@ -182,9 +177,9 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
   }
 
   /** A button that asks once before it acts. */
-  function confirmed(label: string, yes: string, no: string, act: () => void, describedBy?: string) {
-    const ask = button(label, () => asking(true));
-    const cancel = button(no, () => asking(false));
+  function confirmed(label: string, yes: string, no: string, act: () => void, level?: Level, describedBy?: string) {
+    const ask = button(label, () => asking(true), level);
+    const cancel = button(no, () => asking(false), "main");
     const confirm = button(yes, () => {
       asking(false);
       act();
@@ -212,7 +207,7 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
   });
   const secretField = h("div", {}, h("label", { class: "checkin-field" }, t("trainer-secret"), secret), secretError);
   const overText = h("p", { class: "checkin-state" }, t("trainer-over"));
-  const startButton = h("button", { type: "submit", class: "checkin-button checkin-primary" }, t("trainer-start"));
+  const startButton = submitButton(t("trainer-start"), "main");
   const startForm = h("form", { novalidate: "" }, secretField, startButton);
   const forgetAtStart = forget();
   const start = h("div", {}, overText, startForm, forgetAtStart);
@@ -291,13 +286,13 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
       const place = h("span");
       const waiting = h("span");
       const text = h("span", { class: "checkin-message" });
-      const act = (label: string, run: () => Promise<void>) => {
-        const element = button(label, () => void attempt(run));
+      const act = (label: string, run: () => Promise<void>, level?: Level) => {
+        const element = button(label, () => void attempt(run), level);
         element.setAttribute("aria-describedby", name.id);
         return element;
       };
       const seen = act(t("trainer-seen"), () => trainer.markSeen(id));
-      const done = act(t("trainer-done"), () => trainer.markDone(id));
+      const done = act(t("trainer-done"), () => trainer.markDone(id), "main");
       const element = h("li", {}, name, place, waiting, text, h("span", { class: "checkin-actions" }, seen, done));
       return { element, name, place, waiting, text, seen };
     },
@@ -369,6 +364,7 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
         t("trainer-remove-yes"),
         t("cancel"),
         () => void attempt(() => trainer.remove(id)),
+        "quiet",
         name.id,
       );
       const element = h("tr", { role: "row" }, name, place, modules.element, boxes.element, change, h("td", { role: "cell" }, remove));
@@ -436,6 +432,7 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
     messageList,
   );
 
+  takeCorners();
   root.tabIndex = -1;
   root.replaceChildren(announcer, failure, start, session);
 
@@ -486,7 +483,7 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
     const ends = view.expiresAt === null ? "" : formatDate(view.expiresAt);
     setText(facts, t("trainer-facts", { count: String(people.length), date: ends }));
     setText(status, statusText(view));
-    setText(joining, t(view.joining ? "trainer-close-joining" : "trainer-open-joining"));
+    setLabel(joining, t(view.joining ? "trainer-close-joining" : "trainer-open-joining"));
     unreadable.hidden = view.unreadable === 0;
     setText(unreadable, t("trainer-unreadable", { count: String(view.unreadable) }));
 

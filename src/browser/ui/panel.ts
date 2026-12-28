@@ -1,11 +1,14 @@
 // The button at the bottom of the page, and the panel of a participant that it opens.
 import { SealError } from "../../shared/crypto";
-import { LIMITS } from "../../shared/protocol";
+import { LIMITS, type ParticipantState } from "../../shared/protocol";
 import type { CheckinConfig } from "../config";
 import { fitsLength, NO_VIEW, type Participant, type View } from "../participant";
 import { RelayFailure } from "../relay-client";
+import { icon } from "./icons";
 import { noticeContent } from "./notice";
-import { button, formatDate, h, translator } from "./text";
+import { area, note, takeCorners } from "./parts";
+import { sidePanel } from "./side-panel";
+import { button, formatDate, h, placeText, setLabel, setText, submitButton, translator } from "./text";
 
 export function mountPanel(a: {
   participant: Participant | null;
@@ -23,11 +26,20 @@ export function mountPanel(a: {
 
   // The frame.
 
-  const launcher = h("button", { type: "button", class: "checkin-launcher", "aria-expanded": "false" });
-  const heading = h("h2", { id: "checkin-title", tabindex: "-1" }, t("title"));
-  const panel = h("div", { class: "checkin-panel", role: "dialog", "aria-labelledby": "checkin-title" });
-  const announcer = h("div", { class: "checkin-announcer", role: "status" });
-  panel.hidden = true;
+  takeCorners();
+  const launcher = button("", () => show(), "main");
+  launcher.classList.add("checkin-launcher");
+  const panel = sidePanel({
+    id: "checkin-panel",
+    title: t("title"),
+    closeLabel: t("close"),
+    opener: launcher,
+    onClose() {
+      launcher.classList.remove("checkin-away");
+      showQuestion(false);
+    },
+  });
+  const close = () => panel.close();
 
   // Errors and fields.
 
@@ -88,51 +100,35 @@ export function mountPanel(a: {
 
   const joinName = nameInput();
   const joinError = errorText();
-  const deadline = h("p");
+  const deadline = h("p", { class: "checkin-with-icon" });
   const submitJoin = () => {
     const name = checkedName(joinName, joinError);
     if (name !== null) void attempt(joinError, () => participant!.join(name));
   };
+  const join = submitButton(t("join"), "main");
+  join.classList.add("checkin-wide");
   const joinForm = form(
     submitJoin,
-    field(t("name"), joinName, joinError),
+    field(t("your-name"), joinName, joinError),
     joinError,
-    h(
-      "div",
-      { class: "checkin-actions" },
-      button(t("not-now"), () => close()),
-      h("button", { type: "submit", class: "checkin-button checkin-primary" }, t("join")),
-    ),
+    join,
+    h("div", { class: "checkin-centred" }, button(t("not-now"), close, "quiet")),
   );
-  const closed = h("p", {}, t("joining-closed"));
-  const invited = h("div", {}, h("p", {}, t("invitation")), deadline, joinForm, closed);
+  const closed = note("warning", t("joining-closed"));
+  const invited = h("div", { class: "checkin-stack" }, h("p", {}, t("invitation")), deadline, joinForm, closed);
 
-  // After joining.
+  // After joining: the notes, help, and messages.
 
-  const rename = nameInput();
-  const renameError = errorText();
-  const renameForm = form(
-    () => {
-      const name = checkedName(rename, renameError);
-      if (name !== null) void attempt(renameError, () => participant!.rename(name));
-    },
-    field(t("name"), rename, renameError),
-    h("button", { type: "submit", class: "checkin-button" }, t("change-name")),
-    renameError,
-  );
+  const offline = note("offline", t("state-offline"));
+  offline.classList.add("checkin-error");
+  const paused = note("pause", t("state-paused"));
 
   const helpError = errorText();
-  const help = button(
-    "",
-    () => {
-      if (view().help === "none") void attempt(helpError, () => participant!.askHelp());
-    },
-    "checkin-button checkin-primary",
-  );
-  const cancelHelp = button(t("cancel-help"), () => {
-    help.focus();
-    void attempt(helpError, () => participant!.cancelHelp());
-  });
+  const help = button(t("help"), () => void attempt(helpError, () => participant!.askHelp()), "main", "help");
+  help.classList.add("checkin-wide");
+  const helpText = h("strong", { class: "checkin-with-icon" });
+  const cancelHelp = button(t("cancel-help"), () => void attempt(helpError, () => participant!.cancelHelp()));
+  const helpNote = h("div", { class: "checkin-note checkin-request" }, helpText, cancelHelp);
 
   const message = h("textarea", { rows: "3", maxlength: String(LIMITS.message) });
   const messageError = errorText();
@@ -149,93 +145,122 @@ export function mountPanel(a: {
   const messageForm = form(
     () => void sendMessage(),
     field(t("message"), message, messageError),
-    h("p", {}, t("no-passwords")),
-    h("button", { type: "submit", class: "checkin-button" }, t("send")),
     messageError,
+    h("div", { class: "checkin-send" }, h("small", {}, t("no-passwords")), submitButton(t("send"))),
   );
 
-  const data = h("pre", { tabindex: "0" });
+  // After joining: the areas.
+
+  const rename = nameInput();
+  const renameError = errorText();
+  const renameForm = form(
+    () => {
+      const name = checkedName(rename, renameError);
+      if (name !== null) void attempt(renameError, () => participant!.rename(name));
+    },
+    field(t("name"), rename, renameError),
+    renameError,
+    submitButton(t("change-name")),
+  );
+
+  const facts = h("dl", { class: "checkin-facts" });
+  let shownData = "";
+  function showData() {
+    const data = participant!.data();
+    // The time of the next send changes each time, and the list does not show it.
+    const key = JSON.stringify({ ...data, sentAt: 0 });
+    if (key === shownData) return;
+    shownData = key;
+    facts.replaceChildren(...factsOf(data));
+  }
+
+  function factsOf({ name, place, progress, help, messages }: ParticipantState): HTMLElement[] {
+    const of = (done: number, total: number) => t("trainer-of", { done: String(done), total: String(total) });
+    const from = (page: Parameters<typeof placeText>[0]) => h("small", {}, t("sent-from", { page: placeText(page) }));
+    const entry = (key: string, ...values: (Node | string)[][]) => [
+      h("dt", {}, t(key)),
+      ...values.map((value) => h("dd", {}, ...value)),
+    ];
+    const done = progress?.modules.filter((module) => module.total > 0 && module.opened >= module.total).length ?? 0;
+    return [
+      ...entry("name", [name]),
+      ...entry("data-page", [place ? placeText(place) : t("trainer-not-shared")]),
+      ...entry("data-boxes", [progress ? of(progress.boxes.ticked, progress.boxes.total) : t("trainer-not-shared")]),
+      ...entry("data-modules", [progress ? of(done, progress.modules.length) : t("trainer-not-shared")]),
+      ...entry("data-help", help ? [from(help.place)] : [t("none")]),
+      ...entry(
+        "data-messages",
+        ...(messages.length === 0 ? [[t("none")]] : messages.map(({ text, place }) => [text, from(place)])),
+      ),
+    ];
+  }
+
   const download = button(t("download"), () => {
-    const address = URL.createObjectURL(new Blob([data.textContent!], { type: "application/json" }));
+    const content = JSON.stringify(participant!.data(), null, 2);
+    const address = URL.createObjectURL(new Blob([content], { type: "application/json" }));
     h("a", { href: address, download: "checkin-data.json" }).click();
     setTimeout(() => URL.revokeObjectURL(address));
   });
-  const myData = h("div", { id: "checkin-data" }, data, download);
-  myData.hidden = true;
 
+  const notice = h("div", { class: "checkin-notice" });
+  const nameArea = area(t("your-name"), renameForm);
+  const dataArea = area(t("my-data"), facts, h("div", {}, download));
+  // A closed area is not filled, and it is up to date when it opens.
+  dataArea.addEventListener("toggle", () => {
+    if (dataArea.open && view().joined) showData();
+  });
+  const noticeArea = area(t("details"), notice);
+
+  const joined = h("div", { class: "checkin-stack" }, offline, paused, help, helpNote, helpError, messageForm, list);
+
+  // After joining: the foot.
+
+  const footError = errorText();
   const pause = button("", () => {
-    void attempt(generalError, () => participant!.setPaused(!view().paused));
+    void attempt(footError, () => participant!.setPaused(!view().paused));
   });
-  const showData = button(t("my-data"), () => {
-    myData.hidden = !myData.hidden;
-    showData.setAttribute("aria-expanded", String(!myData.hidden));
-    render();
-  });
-  showData.setAttribute("aria-expanded", "false");
-  showData.setAttribute("aria-controls", myData.id);
-  const generalError = errorText();
   const controls = h("div", { class: "checkin-actions" });
   const confirmLeave = h("div", { role: "group", "aria-labelledby": "checkin-leave-question" });
-  const askLeave = (asking: boolean) => {
+  const showQuestion = (asking: boolean) => {
     confirmLeave.hidden = !asking;
     controls.hidden = asking;
+  };
+  const askLeave = (asking: boolean) => {
+    showQuestion(asking);
     (asking ? stay : leave).focus();
   };
-  const leave = button(t("leave"), () => askLeave(true));
-  const stay = button(t("cancel"), () => askLeave(false));
+  const leave = button(t("leave"), () => askLeave(true), "quiet");
+  const stay = button(t("stay"), () => askLeave(false), "main");
   const leaveNow = async () => {
-    if (await attempt(generalError, () => participant!.leave())) {
-      announce(t("left"));
-      askLeave(false);
+    if (await attempt(footError, () => participant!.leave())) {
       close();
+      // Last, because a modal dialog that closes takes its news with it.
+      panel.announce(t("left"));
     }
   };
-  controls.append(pause, showData, leave);
+  controls.append(pause, leave);
   confirmLeave.append(
-    h("p", { id: "checkin-leave-question" }, t("leave-question")),
+    h("strong", { id: "checkin-leave-question" }, t("leave-question")),
+    h("p", {}, t("leave-text")),
     h("div", { class: "checkin-actions" }, stay, button(t("leave-yes"), () => void leaveNow())),
   );
   confirmLeave.hidden = true;
 
-  const joined = h(
-    "div",
-    {},
-    renameForm,
-    h("div", { class: "checkin-actions" }, help, cancelHelp),
-    helpError,
-    messageForm,
-    list,
-    controls,
-    confirmLeave,
-    generalError,
-    myData,
-  );
+  // The end and the failures.
 
-  // The end, the failures, and the notice.
-
-  const state = h("p", { class: "checkin-state" });
+  const state = note("warning", "");
+  const stateText = state.lastElementChild!;
+  const endError = errorText();
   const dismiss = button(t("dismiss"), () => {
-    void attempt(generalError, () => participant!.leave()).then(close);
-  });
-  const notice = h("div", { class: "checkin-notice", id: "checkin-notice" });
-  notice.hidden = true;
-  const details = button(t("details"), () => {
-    notice.hidden = !notice.hidden;
-    details.setAttribute("aria-expanded", String(!notice.hidden));
-  });
-  details.setAttribute("aria-expanded", "false");
-  details.setAttribute("aria-controls", notice.id);
+    void attempt(endError, () => participant!.leave()).then((done) => {
+      if (done) close();
+    });
+  }, "main");
+  const ended = h("div", { class: "checkin-stack" }, state, h("div", {}, dismiss), endError);
 
-  panel.append(
-    h("div", { class: "checkin-head" }, heading, button(t("close"), () => close())),
-    state,
-    invited,
-    joined,
-    dismiss,
-    details,
-    notice,
-  );
-  document.body.append(h("div", { class: "checkin-ui" }, announcer, panel, launcher));
+  panel.body.append(ended, invited, joined, h("div", {}, nameArea, dataArea, noticeArea));
+  panel.foot.append(controls, confirmLeave, footError);
+  panel.element.after(launcher);
 
   // Showing the view.
 
@@ -250,10 +275,6 @@ export function mountPanel(a: {
     return status === "paused" ? t("short-paused") : "";
   }
 
-  function announce(text: string) {
-    announcer.textContent = text;
-  }
-
   /** Elements stay while their message does, so that the focus stays on its button. */
   function showMessages({ messages }: View) {
     for (const [id, { item }] of items) {
@@ -264,92 +285,103 @@ export function mountPanel(a: {
     for (const { id, text, seen } of messages) {
       let shown = items.get(id);
       if (!shown) {
-        const state = h("span");
+        const state = h("span", { class: "checkin-tag" });
         const remove = button(t("delete"), () => {
           message.focus();
           void attempt(messageError, () => participant!.deleteMessage(id));
-        });
-        shown = { item: h("li", {}, state, h("span", { class: "checkin-message" }, text), remove), seen: state };
+        }, "quiet");
+        shown = { item: h("li", {}, h("span", { class: "checkin-message" }, text), state, remove), seen: state };
         items.set(id, shown);
         list.append(shown.item);
       }
-      shown.seen.textContent = t(seen ? "seen" : "sent");
+      setLabel(shown.seen, t(seen ? "seen" : "sent"), seen ? "seen" : "done");
     }
   }
 
   function render() {
     const current = view();
     const { status, joined: isJoined, expiresAt, region, joining } = current;
-    const inPanel = panel.contains(document.activeElement);
+    const focused = document.activeElement;
+    const inPanel = panel.element.contains(focused);
 
     launcher.hidden = status === "none" && !failure;
     const short = summary(current);
-    launcher.textContent = short === "" ? t("title") : `${t("title")}: ${short}`;
-    if (launcher.hidden) panel.hidden = true;
+    setLabel(launcher, short === "" ? t("title") : `${t("title")}: ${short}`, "help");
+    if (launcher.hidden) close();
+
+    const title = isJoined ? current.name : status === "invited" ? t("join-title") : t("title");
+    setText(panel.title, title);
+    if (!isJoined) panel.status.replaceChildren();
+    else if (status === "offline") setLabel(panel.status, t("short-offline"), "offline");
+    else if (current.paused) setLabel(panel.status, t("short-paused"), "pause");
+    else setLabel(panel.status, t("state-sharing"), "live");
+
+    const isOver = status === "over" || status === "removed";
+    const unreachable = status === "offline" && !isJoined;
+    const reasonText =
+      failure ?? (isOver ? t(`state-${status}`) : unreachable ? t("state-unreachable") : "");
+    ended.hidden = reasonText === "";
+    dismiss.parentElement!.hidden = !isOver;
+    state.classList.toggle("checkin-error", !isOver);
+    setText(stateText, reasonText);
+    const stateIcon = status === "over" ? "done" : "warning";
+    if (state.dataset.icon !== stateIcon) {
+      state.dataset.icon = stateIcon;
+      state.firstElementChild!.replaceWith(icon(stateIcon));
+    }
 
     invited.hidden = status !== "invited";
-    joined.hidden = !isJoined;
-    dismiss.hidden = status !== "over" && status !== "removed";
-    const quiet = status === "none" || status === "invited";
-    const told = status === "offline" && !isJoined ? "unreachable" : status;
-    state.textContent = failure ?? (quiet ? "" : t(`state-${told}`));
-    state.hidden = state.textContent === "";
-
-    const facts = expiresAt === null ? "" : JSON.stringify([expiresAt, region]);
-    if (facts !== shownFacts) {
-      shownFacts = facts;
-      notice.replaceChildren(...(expiresAt === null ? [] : [noticeContent(config, { region, expiresAt })]));
-      if (expiresAt !== null) deadline.textContent = t("deleted-on", { date: formatDate(expiresAt) });
-    }
-    details.hidden = facts === "";
-    if (facts === "") notice.hidden = true;
     joinForm.hidden = !joining;
     closed.hidden = joining;
 
+    const factsKey = expiresAt === null ? "" : JSON.stringify([expiresAt, region]);
+    if (factsKey !== shownFacts) {
+      shownFacts = factsKey;
+      notice.replaceChildren(...(expiresAt === null ? [] : [noticeContent(config, { region, expiresAt })]));
+      if (expiresAt !== null) setLabel(deadline, t("deleted-on", { date: formatDate(expiresAt) }), "clock");
+    }
+    noticeArea.hidden = factsKey === "" || isOver;
+
+    joined.hidden = nameArea.hidden = dataArea.hidden = panel.foot.hidden = !isJoined;
     if (isJoined) {
       // A name that is being typed stays.
       if (current.name !== shownName) rename.value = shownName = current.name;
-      help.textContent = current.help === "none" ? t("help") : t(`help-${current.help}`);
-      help.setAttribute("aria-disabled", String(current.help !== "none"));
-      cancelHelp.hidden = current.help === "none";
-      pause.textContent = t(current.paused ? "resume" : "pause");
+      offline.hidden = status !== "offline";
+      paused.hidden = !current.paused;
+      help.hidden = current.help !== "none";
+      helpNote.hidden = current.help === "none";
+      if (current.help !== "none") {
+        setLabel(helpText, t(`help-${current.help}`), current.help === "seen" ? "seen" : "clock");
+      }
+      setLabel(pause, t(current.paused ? "resume" : "pause"), current.paused ? "live" : "pause");
       showMessages(current);
-      if (!myData.hidden) data.textContent = JSON.stringify(participant!.data(), null, 2);
+      if (dataArea.open) showData();
+      // The request and the button that asks for it take the place of each other.
+      if (focused === help && help.hidden) cancelHelp.focus();
+      if (focused === cancelHelp && helpNote.hidden) help.focus();
     } else {
       shownName = "";
+      shownData = "";
+      showQuestion(false);
     }
 
     // The part that had the focus can be gone.
-    if (inPanel && !panel.hidden && (!panel.contains(document.activeElement) || document.activeElement!.closest("[hidden]"))) {
-      heading.focus();
+    if (inPanel && panel.isOpen && (!panel.element.contains(document.activeElement) || document.activeElement!.closest("[hidden]"))) {
+      panel.title.focus();
     }
   }
 
   function show() {
-    panel.hidden = false;
-    launcher.setAttribute("aria-expanded", "true");
+    launcher.classList.add("checkin-away");
     render();
-    (view().status === "invited" && !joinForm.hidden ? joinName : heading).focus();
+    panel.open(view().status === "invited" && !joinForm.hidden ? joinName : undefined);
   }
-
-  function close() {
-    panel.hidden = true;
-    launcher.setAttribute("aria-expanded", "false");
-    if (!launcher.hidden) launcher.focus();
-  }
-
-  launcher.addEventListener("click", () => (panel.hidden ? show() : close()));
-  panel.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape") return;
-    event.stopPropagation();
-    close();
-  });
 
   let last = view();
   const seenCount = ({ messages }: View) => messages.filter((message) => message.seen).length;
   participant?.onChange((next) => {
-    if (summary(next) !== summary(last)) announce(summary(next) || (next.status === "sharing" ? t("state-sharing") : ""));
-    else if (seenCount(next) > seenCount(last)) announce(t("message-seen"));
+    if (summary(next) !== summary(last)) panel.announce(summary(next) || (next.status === "sharing" ? t("state-sharing") : ""));
+    else if (seenCount(next) > seenCount(last)) panel.announce(t("message-seen"));
     last = next;
     render();
   });

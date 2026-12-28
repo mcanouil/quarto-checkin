@@ -19,3 +19,7 @@ playwright-report/
 
 # A load run keeps its session here.
 .load-session.json
+
+# The sites and the pictures of the theme check.
+tests/themes/_sites/
+tests/themes/output/
