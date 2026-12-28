@@ -7,7 +7,8 @@ import { newSession } from "./trainer";
 const launcher = (page: Page) => page.locator(".checkin-launcher");
 const button = (page: Page, name: string) => panel(page).getByRole("button", { name, exact: true });
 const message = (page: Page) => panel(page).getByRole("textbox", { name: "Message to the trainer" });
-const courseLink = (page: Page) => page.locator("main a, .page-navigation a").first();
+// Not `main a`, because Quarto 1.11 puts its hidden "Back to top" link there.
+const courseLink = (page: Page) => page.locator(".page-navigation a").first();
 const isModal = (page: Page) => panel(page).evaluate((element) => element.matches(":modal"));
 
 async function join(page: Page) {
@@ -187,6 +188,8 @@ for (const colorScheme of ["light", "dark"] as const) {
       await page.mouse.up();
 
       // The focus shows only when the Tab key moved it.
+      // WebKit on Linux ignores the next Shift+Tab on a button that was pressed and kept the focus.
+      await target.evaluate((element: HTMLElement) => element.blur());
       await target.focus();
       await page.keyboard.press(`Shift+${tab}`);
       await page.keyboard.press(tab);

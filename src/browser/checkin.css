@@ -298,7 +298,11 @@ body:has(.checkin-launcher:not([hidden])):not(:has(#quarto-content)) {
   padding-bottom: 4rem;
 }
 
-/* "Back to top" of Quarto is 50 px above the edge of the window, so this one stays under it. */
+/* "Back to top" of Quarto starts 50 px above the edge of the window. The button takes two lines with wide letters. */
+body:has(.checkin-launcher:not([hidden])) #quarto-back-to-top {
+  bottom: 5rem;
+}
+
 .checkin-launcher {
   position: fixed;
   right: 1rem;
