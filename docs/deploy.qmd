@@ -9,7 +9,8 @@ It cannot read a display name, a page title, a message or a key.
 One deployment serves all your workshops.
 
 You need Node.js 22.12 or later, Git, and a Cloudflare account.
-The free plan is sufficient.
+The free plan gives 100,000 requests a day, which all your sessions share.
+[Capacity of the free plan](limits.qmd#capacity-of-the-free-plan) tells how many participants that serves.
 
 ## Deploy
 

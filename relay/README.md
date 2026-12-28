@@ -29,13 +29,18 @@ To use the local relay from a website, set `ALLOWED_ORIGINS` when you start it.
 
 ## Load run
 
-The load run simulates 40 participants who each send one state a minute, for 8 hours:
+The load run simulates 40 participants for 8 hours.
+Each one sends one state a minute, and also asks for the answer of the trainer once a minute:
 
 ```bash
 OWNER_SECRET=<secret> npm run relay:load -- <url>
 ```
 
-You can add the number of hours, participants and seconds between sends after the address.
+By calculation, these values give about 38,400 requests, which is 38% of the 100,000 daily requests of the Cloudflare free plan.
+This figure is an upper bound, and it was not measured on Cloudflare.
+A real participant asks only while a request for help or a message waits, and a send replaces a question.
+
+You can add the number of hours, participants, seconds between sends and seconds between questions after the address.
 The run writes the session to `.load-session.json`, which holds its tokens.
 A second run with the same address uses the same session while that file exists.
 A session ends 72 hours after its start.

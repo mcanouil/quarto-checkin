@@ -234,7 +234,8 @@ export function followSession(a: {
       const content = parseAnswer(await open(key, { sessionId, participantId, direction, envelope: answer }));
       if (answer.seq === content.time) keepAnswer(row, content);
     } catch {
-      // Only a trainer can seal an answer, so this one counts as none.
+      // The participant holds the key too, but the relay stores an answer only with the token of the trainer.
+      // An answer that does not open counts as none.
     }
   }
 

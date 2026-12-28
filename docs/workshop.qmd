@@ -66,6 +66,8 @@ On the trainer page:
 
 The participants' progress arrives at most every 15 seconds.
 Requests for help and messages go at once.
+While the page of a participant is visible, "Seen" or "Done" reaches it within 15 seconds if the request or the message is less than two minutes old.
+After that, it can take one minute.
 
 ## A two-day workshop
 
