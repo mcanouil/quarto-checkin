@@ -32,8 +32,12 @@ import type { Store } from "./store";
 const RECORD = "participant";
 const REMOVALS = "removals";
 const SECOND = 1000;
-/** The time between two sends of progress, and between two questions for the answer. */
+/** The time between two sends of progress, and between two questions for the answer to something new. */
 const EVERY = 15 * SECOND;
+/** A request or a message counts as new for this long. */
+const NEW = 120 * SECOND;
+/** The time between two questions after that, so that a full session stays within the free plan of Cloudflare. */
+const EVERY_LATER = 60 * SECOND;
 const RETRY = [2, 4, 8, 16, 60].map((delay) => delay * SECOND);
 /** Longer than the last send and the removal together. After it, any tab finishes a departure that a closed tab began. */
 const LEAVING = 60 * SECOND;
@@ -229,6 +233,8 @@ export async function startParticipant(a: {
   let removalAt: number | null = 0;
   let removing = false;
   let heardAt = Number.NEGATIVE_INFINITY;
+  /** The tab became visible, and has not heard from the relay since. */
+  let justShown = false;
   let expiryCheckAt = 0;
   let sending: Promise<void> | null = null;
   let asking = false;
@@ -332,15 +338,29 @@ export async function startParticipant(a: {
   }
 
   /** A time in the future comes from a clock that was set back since, so it does not count. */
-  const afterPause = (last: number) => (last > clock.now() ? 0 : last + EVERY);
+  const afterPause = (last: number, pause = EVERY) => (last > clock.now() ? 0 : last + pause);
 
   function sendAt(session: Session): number {
     if (session.urgent > Math.max(session.taken, urgentTried)) return 0;
     return sendRetry.at ?? afterPause(session.sentAt);
   }
 
-  const waitsForAnswer = ({ help, messages, messagesSeen }: Session) =>
-    help !== null || messages.some(({ id }) => !messagesSeen.includes(id));
+  /** The times of the request and of the messages that wait for an answer. */
+  const waitingTimes = ({ help, messages, messagesSeen }: Session): number[] => [
+    ...(help === null ? [] : [help.openedAt]),
+    ...messages.filter(({ id }) => !messagesSeen.includes(id)).map(({ sentAt }) => sentAt),
+  ];
+
+  function askAt(waiting: number[]): number {
+    const now = clock.now();
+    const isNew = waiting.some((time) => time <= now && now < time + NEW);
+    return afterPause(heardAt, isNew || justShown ? EVERY : EVERY_LATER);
+  }
+
+  function heard(): void {
+    heardAt = clock.now();
+    justShown = false;
+  }
 
   function plan(): void {
     for (const cancel of timers.values()) cancel();
@@ -364,8 +384,9 @@ export async function startParticipant(a: {
       if (due <= now) return void sendNow();
       at("send", due, () => void sendNow());
     }
-    if (!asking && page.visible() && waitsForAnswer(saved)) {
-      const due = afterPause(heardAt);
+    const waiting = waitingTimes(saved);
+    if (!asking && page.visible() && waiting.length > 0) {
+      const due = askAt(waiting);
       if (due <= now) void ask();
       else at("ask", due, () => void ask());
     }
@@ -483,7 +504,7 @@ export async function startParticipant(a: {
       content: thatFits(contentOf(session, session.sentAt)),
     });
     const { answer, expiresAt } = await relay.putState(sessionId, token, envelope);
-    heardAt = clock.now();
+    heard();
     const kept = await updateOf(session, (current) => ({
       ...current,
       phase: "joined",
@@ -557,7 +578,7 @@ export async function startParticipant(a: {
     } catch (error) {
       if (!(await endedBy(error, session))) offline = true;
     } finally {
-      heardAt = clock.now();
+      heard();
       asking = false;
       show();
       plan();
@@ -856,7 +877,10 @@ export async function startParticipant(a: {
     refresh().catch(report);
   });
   page.onUse(() => void capture(true).catch(report));
-  page.onVisibility(plan);
+  page.onVisibility(() => {
+    justShown = page.visible();
+    plan();
+  });
   onProgress(() => void capture(false).catch(report));
 
   await finishLeaving();

@@ -454,7 +454,7 @@ describe("pause", () => {
 describe("answers", () => {
   const helpId = async () => (await relay.state()).help!.id;
 
-  test("are asked for every 15 seconds, only while something waits and the tab is visible", async () => {
+  test("are asked for every 15 seconds at first, only while something waits and the tab is visible", async () => {
     const participant = await joined();
     await clock.advance(HOUR);
     expect(relay.count("answer")).toBe(0);
@@ -470,6 +470,41 @@ describe("answers", () => {
     await participant.cancelHelp();
     await clock.advance(HOUR);
     expect(relay.count("answer")).toBe(4);
+  });
+
+  test("are asked for once a minute after two minutes, until something new waits", async () => {
+    const participant = await joined();
+    await participant.askHelp();
+    await clock.advance(120 * SECOND);
+    expect(relay.count("answer")).toBe(8);
+    await clock.advance(60 * SECOND - 1);
+    expect(relay.count("answer")).toBe(8);
+    await clock.advance(1);
+    expect(relay.count("answer")).toBe(9);
+    await participant.send("It fails");
+    await clock.advance(15 * SECOND);
+    expect(relay.count("answer")).toBe(10);
+  });
+
+  test("are asked for at once when a tab that waits for long becomes visible", async () => {
+    const participant = await joined();
+    await participant.askHelp();
+    await clock.advance(10 * 60 * SECOND);
+    page.show(false);
+    await clock.advance(20 * SECOND);
+    const before = relay.count("answer");
+    page.show(true);
+    await settle();
+    expect(relay.count("answer")).toBe(before + 1);
+    await clock.advance(59 * SECOND);
+    expect(relay.count("answer")).toBe(before + 1);
+  });
+
+  test("a full session that waits for 8 hours uses half of the free daily requests of Cloudflare", async () => {
+    const participant = await joined();
+    await participant.askHelp("It fails");
+    await clock.advance(8 * HOUR);
+    expect(relay.calls.length * LIMITS.participants).toBeLessThanOrEqual(50_000);
   });
 
   test("a message waits until it is seen", async () => {
