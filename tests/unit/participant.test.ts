@@ -624,7 +624,12 @@ describe("the end", () => {
     const participant = await joined();
     await participant.send("It fails");
     relay.failures.set("*", "offline");
-    await clock.advance(100 * HOUR);
+    await clock.advance(HOUR);
+    // Past the expiry, as after a computer that slept. Each minute in between only repeats the same retry, with a real encryption.
+    clock.time += 100 * HOUR;
+    relay.calls.length = 0;
+    await clock.advance(5 * 60 * SECOND);
+    expect(relay.count("putState")).toBeGreaterThan(0);
     expect(participant.view).toMatchObject({ status: "offline", name: "Ada", messages: [{ text: "It fails" }] });
     expect(kept()).toMatchObject([{ phase: "joined", person: { id: expect.any(String) } }]);
   });

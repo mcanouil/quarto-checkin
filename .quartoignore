@@ -20,6 +20,7 @@ node_modules
 package.json
 package-lock.json
 playwright.config.ts
+playwright.themes.config.ts
 tsconfig.json
 vitest.config.ts
 

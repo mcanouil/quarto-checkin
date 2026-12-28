@@ -1,4 +1,4 @@
-// Each theme of Quarto and each preset of Atelier. Run by hand, with `npm run test:themes`.
+// Each theme of Quarto and each preset of Atelier. CI runs it when the interface changes: `npm run test:themes`.
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { checkControls, joinAndAskForHelp, openAreas, panel } from "../browser/checks";
 import { newLinkedSession, newSession } from "../browser/trainer";

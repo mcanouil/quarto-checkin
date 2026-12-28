@@ -62,3 +62,40 @@ jobs:
 
       - name: Run the browser tests
         run: npm run test:browser
+
+  node-minimum:
+    name: Test on the oldest Node.js
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The same version as `engines` in package.json.
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22.19.0"
+          cache: npm
+
+      - name: Install the dependencies
+        run: npm ci
+
+      - name: Check that the committed build is up to date
+        run: |
+          npm run build
+          if [[ -n "$(git status --porcelain -- _extensions docs/assets)" ]]; then
+            git status --short -- _extensions docs/assets
+            echo "::error::Run 'npm run build' and commit the result."
+            exit 1
+          fi
+
+      - name: Check the types
+        run: npm run typecheck
+
+      - name: Run the unit tests
+        run: npm test
+
+      - name: Run the relay tests
+        run: npm run test:relay
