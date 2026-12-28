@@ -348,7 +348,7 @@ for (const path of PAGES) {
     const last = rows(page).last();
     await last.getByRole("button", { name: "Remove" }).click();
     await last.getByRole("button", { name: "Yes, remove" }).click();
-    const error = page.getByRole("alert").filter({ hasText: "The relay did not accept this" });
+    const error = page.getByRole("alert").filter({ hasText: "The relay did not answer." });
     await expect(error).toBeInViewport({ ratio: 1 });
     await expect(last).toBeInViewport();
     const isOnTop = await error.evaluate((element) => {
@@ -427,7 +427,7 @@ test("a failed action shows next to its control in the session panel", async ({ 
   await openSessionPanel(page);
   await page.route(`${RELAY}/**`, (route) => route.abort());
   await button(page, "Close joining").click();
-  const error = sessionPanel(page).getByRole("alert").filter({ hasText: "The relay did not accept this" });
+  const error = sessionPanel(page).getByRole("alert").filter({ hasText: "The relay did not answer." });
   await expect(error).toBeInViewport();
   const { y, height } = (await button(page, "Close joining").boundingBox())!;
   expect((await error.boundingBox())!.y - (y + height)).toBeLessThan(40);

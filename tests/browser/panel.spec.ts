@@ -396,6 +396,18 @@ const refuse = (context: BrowserContext, status: number, code: string) =>
     }),
   );
 
+test("a relay that does not answer or refuses is told in the words of the page", async ({ context, page }) => {
+  await open(page);
+  await context.route(`${RELAY}/**`, (route) => route.abort());
+  await field(page, "Name").fill("Ada");
+  await click(page, "Join");
+  await expect(panel(page).getByRole("alert")).toHaveText("The relay did not answer. Check your connection, then try again.");
+  await context.unroute(`${RELAY}/**`);
+  await refuse(context, 409, "full");
+  await click(page, "Join");
+  await expect(panel(page).getByRole("alert")).toHaveText("The session cannot take more participants. Tell your trainer.");
+});
+
 async function expectAccessible(page: Page) {
   expect((await new AxeBuilder({ page }).include(".checkin-ui").analyze()).violations).toEqual([]);
 }

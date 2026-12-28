@@ -7,6 +7,7 @@ import { RelayFailure, relayClient } from "../relay-client";
 import { openStore } from "../store";
 import { type Person, startTrainer, type Trainer, type TrainerErrorKey, type TrainerView } from "../trainer";
 import type { Place } from "../../shared/protocol";
+import { relayText } from "./failure";
 import { icon } from "./icons";
 import { joinView } from "./join-view";
 import { copyLink, note, takeCorners } from "./parts";
@@ -110,7 +111,7 @@ const nameOf = ({ name, tag }: Person) => (tag === null ? name : `${name} · ${t
 function reason(t: Text, error: unknown): string {
   const { key } = error as { key?: TrainerErrorKey };
   if (key) return t(`trainer-error-${key}`);
-  if (error instanceof RelayFailure) return t("relay-failed", { reason: error.message });
+  if (error instanceof RelayFailure) return relayText(t, error);
   return t("failed");
 }
 

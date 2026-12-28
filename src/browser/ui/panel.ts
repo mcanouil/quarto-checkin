@@ -4,6 +4,7 @@ import { LIMITS, type ParticipantState } from "../../shared/protocol";
 import type { CheckinConfig } from "../config";
 import { fitsLength, NO_VIEW, type Participant, type View } from "../participant";
 import { RelayFailure } from "../relay-client";
+import { relayText } from "./failure";
 import { icon } from "./icons";
 import { noticeContent } from "./notice";
 import { area, note, takeCorners } from "./parts";
@@ -60,7 +61,7 @@ export function mountPanel(a: {
 
   function reason(error: unknown): string {
     if (error instanceof SealError) return t("too-large");
-    if (error instanceof RelayFailure) return t("relay-failed", { reason: error.message });
+    if (error instanceof RelayFailure) return relayText(t, error);
     console.error(error);
     return t("failed");
   }

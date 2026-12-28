@@ -1,14 +1,6 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { countedKey, translator } from "../../src/browser/ui/text";
-
-/** The language files hold one quoted value for each key. */
-function textOf(suffix: string): Record<string, string> {
-  const file = readFileSync(`_extensions/checkin/_language${suffix}.yml`, "utf8");
-  return Object.fromEntries(
-    [...file.matchAll(/^checkin-([\w-]+): (".*")$/gm)].map(([, key, value]) => [key!, JSON.parse(value!) as string]),
-  );
-}
+import { textOf } from "./language";
 
 describe("a count of people", () => {
   test.each([
