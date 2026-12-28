@@ -3,6 +3,7 @@ import type { CheckinConfig } from "../../src/browser/config";
 import type { Link } from "../../src/browser/head";
 import { startTrainer, type Trainer } from "../../src/browser/trainer";
 import { hashToken, newIdentity, seal, sharedKey, trainerToken } from "../../src/shared/crypto";
+import { LIMITS } from "../../src/shared/protocol";
 import {
   FakeBrowser,
   FakeClock,
@@ -319,6 +320,15 @@ describe("the people", () => {
     await ada.send({ name: "Ada L." });
     await settle();
     expect(names(reloaded)).toEqual(["Ada L."]);
+  });
+
+  test("a state past a limit is counted as one that cannot be read, and adds nobody", async () => {
+    const { trainer } = await started();
+    const ada = await FakePerson.join(relay, "Ada");
+    await ada.askHelp("i".repeat(LIMITS.id + 1));
+    await settle();
+    expect(trainer.view).toMatchObject({ people: [{ name: "Ada", helpStatus: "none" }], unreadable: 1 });
+    expect((await open(null)).view).toMatchObject({ people: [], unreadable: 1 });
   });
 
   test("the envelope of one person under the ID of another is not read", async () => {

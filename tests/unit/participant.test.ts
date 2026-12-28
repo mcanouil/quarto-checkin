@@ -373,6 +373,14 @@ describe("sending", () => {
     expect((await relay.state()).help).not.toBeNull();
   });
 
+  test("a long title of the own page is shortened, and the progress is not lost", async () => {
+    await joined();
+    const module = { title: "m".repeat(LIMITS.title + 1), opened: 1, total: 2 };
+    provide({ read: () => ({ modules: [module], boxes: { ticked: 0, total: 0 } }), subscribe: () => {} });
+    await clock.advance(20 * SECOND);
+    expect((await relay.state()).progress!.modules).toEqual([{ ...module, title: "m".repeat(LIMITS.title) }]);
+  });
+
   test("a provider that fails, or gives a wrong value, does not stop help", async () => {
     const participant = await joined();
     provide({ read: () => ({ modules: "none" }) as never, subscribe: () => {} });
@@ -408,12 +416,15 @@ describe("messages", () => {
 
   test("progress that does not fit is left out, and the messages still go", async () => {
     const participant = await joined();
-    const title = "a".repeat(LIMITS.buckets[3]);
-    course.progress = { ...course.progress, modules: [{ title, opened: 0, total: 1 }] };
+    // Each character is 3 bytes in UTF-8, so the modules and three messages exceed 64 KiB.
+    const module = { title: "€".repeat(LIMITS.title), opened: 0, total: 1 };
+    course.progress = { ...course.progress, modules: Array.from({ length: LIMITS.modules }, () => module) };
     course.tick();
-    await participant.send("It fails");
+    for (let count = 0; count < 3; count++) await participant.send("€".repeat(LIMITS.message));
     await clock.advance(20 * SECOND);
-    expect(await relay.state()).toMatchObject({ progress: null, messages: [{ text: "It fails" }] });
+    const state = await relay.state();
+    expect(state.progress).toBeNull();
+    expect(state.messages).toHaveLength(3);
   });
 });
 
