@@ -532,10 +532,6 @@ body:has(.checkin-launcher:not([hidden])) #quarto-back-to-top {
   margin-block: 1.25rem 0.5rem;
 }
 
-.checkin-trainer .checkin-actions > span {
-  display: inline-flex;
-}
-
 .checkin-trainer input[type="text"],
 .checkin-trainer input[type="password"] {
   max-width: 32rem;

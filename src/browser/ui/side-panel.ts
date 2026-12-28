@@ -37,8 +37,18 @@ function edgeOfBars(bars: Element[]): number {
   return edge;
 }
 
-/** Keeps `--checkin-top` at the edge of the bars. Returns a function that stops it. */
+let followers = 0;
+let stopWatching = () => {};
+
+/** Keeps `--checkin-top` at the edge of the bars. Returns a function that stops it. All callers share one watch. */
 export function followBars(): () => void {
+  if (followers++ === 0) stopWatching = watchBars();
+  return () => {
+    if (--followers === 0) stopWatching();
+  };
+}
+
+function watchBars(): () => void {
   const sizes = new ResizeObserver(measure);
   let watched: Element[] = [];
 

@@ -143,23 +143,45 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
   const listError = errorText();
   listError.classList.add("checkin-sticky");
 
-  /** A button that asks once before it acts. */
-  function confirmed(label: string, yes: string, no: string, act: () => void, level?: Level, describedBy?: string) {
-    const ask = button(label, () => asking(true), level);
-    const cancel = button(no, () => asking(false), "main");
+  /** A button that asks once before it acts. `reset` takes the question back and leaves the focus where it is. */
+  function confirmed(
+    label: string,
+    yes: string,
+    no: string,
+    act: () => void,
+    options: { level?: Level; describedBy?: string; labelledBy?: string; onAsk?: () => void } = {},
+  ) {
+    const { level, describedBy, labelledBy, onAsk } = options;
+    const ask = button(label, () => answer(true), level);
+    const cancel = button(no, () => answer(false), "main");
     const confirm = button(yes, () => {
-      asking(false);
+      answer(false);
       act();
     });
     for (const element of [ask, confirm]) if (describedBy) element.setAttribute("aria-describedby", describedBy);
     const group = h("span", { class: "checkin-actions" }, cancel, confirm);
-    const asking = (on: boolean) => {
+    if (labelledBy) {
+      group.setAttribute("role", "group");
+      group.setAttribute("aria-labelledby", labelledBy);
+    }
+    const show = (on: boolean) => {
       ask.hidden = on;
       group.hidden = !on;
+      onAsk?.();
+    };
+    const answer = (on: boolean) => {
+      show(on);
       (on ? cancel : ask).focus();
     };
+    ask.hidden = false;
     group.hidden = true;
-    return h("span", {}, ask, group);
+    return {
+      element: h("span", {}, ask, group),
+      get asking() {
+        return !group.hidden;
+      },
+      reset: () => show(false),
+    };
   }
 
   const forget = (error: HTMLElement) =>
@@ -209,16 +231,16 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
     confirmed(t("trainer-hide"), t("trainer-hide-yes"), t("trainer-hide-no"), () => {
       trainerLink = null;
       render();
-    }),
+    }).element,
   );
 
   // The bar and its notes.
 
   const status = h("strong", { class: "checkin-with-icon" });
   const facts = h("span");
-  const showJoin = button(t("trainer-join-link"), () => joinDialog.open(trainer.joinLink(), showJoin), "main", "join");
+  const showJoin = button(t("trainer-join-link"), () => joinDialog.open(trainer.joinLink()), "main", "join");
   showJoin.setAttribute("aria-haspopup", "dialog");
-  const joinDialog = joinView(t, () => announce());
+  const joinDialog = joinView(t, showJoin, () => announce());
   const showSession = button(
     t("trainer-session"),
     () => (sessionPanel.isOpen ? sessionPanel.close() : sessionPanel.open()),
@@ -233,8 +255,8 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
   );
   const offline = note("offline", t("trainer-offline"));
   offline.classList.add("checkin-error");
-  const unreadable = note("warning", "");
-  const unreadableText = unreadable.lastElementChild!;
+  const unreadableText = h("span");
+  const unreadable = note("warning", unreadableText);
 
   // The session panel.
 
@@ -244,7 +266,7 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
     closeLabel: t("close"),
     opener: showSession,
     onClose() {
-      askToEnd(false);
+      end.reset();
       for (const error of [joiningError, secretKeptError, endError]) error.textContent = "";
     },
   });
@@ -265,39 +287,18 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
 
   const endTitle = h("h3", { id: "checkin-session-end" });
   const endError = errorText();
-  const end = button(t("trainer-end"), () => {
-    askToEnd(true);
-    cancelEnd.focus();
-  });
-  const cancelEnd = button(
+  const end = confirmed(
+    t("trainer-end"),
+    t("trainer-end-yes"),
     t("cancel"),
-    () => {
-      askToEnd(false);
-      end.focus();
-    },
-    "main",
+    () => void attempt(endError, () => trainer.end()),
+    { onAsk: () => showEndTitle(), labelledBy: endTitle.id },
   );
-  const confirmEnd = button(t("trainer-end-yes"), () => {
-    askToEnd(false);
-    end.focus();
-    void attempt(endError, () => trainer.end());
-  });
-  const endQuestion = h(
-    "div",
-    { class: "checkin-actions", role: "group", "aria-labelledby": endTitle.id },
-    cancelEnd,
-    confirmEnd,
-  );
-  function askToEnd(asking: boolean) {
-    end.hidden = asking;
-    endQuestion.hidden = !asking;
-    showEndTitle();
-  }
   function showEndTitle() {
     const count = String(view.people.length);
-    setText(endTitle, endQuestion.hidden ? t("trainer-end") : t("trainer-end-question", { count }));
+    setText(endTitle, end.asking ? t("trainer-end-question", { count }) : t("trainer-end"));
   }
-  askToEnd(false);
+  showEndTitle();
 
   sessionPanel.body.append(
     h(
@@ -305,7 +306,7 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
       { class: "checkin-groups" },
       h("section", {}, joiningTitle, h("p", {}, t("trainer-joining-text")), joining, joiningError),
       forgetInSession,
-      h("section", {}, endTitle, h("p", {}, t("trainer-end-text")), end, endQuestion, endError),
+      h("section", {}, endTitle, h("p", {}, t("trainer-end-text")), end.element, endError),
     ),
   );
 
@@ -413,10 +414,9 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
         t("trainer-remove-yes"),
         t("cancel"),
         () => void attempt(listError, () => trainer.remove(id)),
-        "quiet",
-        name.id,
+        { level: "quiet", describedBy: name.id },
       );
-      const element = h("tr", { role: "row" }, name, place, modules.element, boxes.element, change, h("td", { role: "cell" }, remove));
+      const element = h("tr", { role: "row" }, name, place, modules.element, boxes.element, change, h("td", { role: "cell" }, remove.element));
       return { element, name, place, modules, boxes, change, time, paused, quiet };
     },
     (part, person: Person) => {

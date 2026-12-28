@@ -31,7 +31,7 @@ import { button, h, setText, type Text } from "./text";
 
 export interface JoinView {
   readonly isOpen: boolean;
-  open(link: string, opener: HTMLElement): void;
+  open(link: string): void;
   close(): void;
 }
 
@@ -49,7 +49,7 @@ function qrCode(text: string, label: string): SVGSVGElement {
 }
 
 /** `onClose` runs after the focus is back on the opener. */
-export function joinView(t: Text, onClose: () => void): JoinView {
+export function joinView(t: Text, opener: HTMLElement, onClose: () => void): JoinView {
   const title = h("h2", { id: "checkin-join-title", tabindex: "-1" }, t("join-title"));
   const address = h("p", { class: "checkin-join-link" });
   const copy = copyLink(t, t("trainer-copy-join"), {
@@ -69,13 +69,12 @@ export function joinView(t: Text, onClose: () => void): JoinView {
   document.body.append(h("div", { class: "checkin-ui" }, element));
 
   let isOpen = false;
-  let opener: HTMLElement | null = null;
 
   function close() {
     if (!isOpen) return;
     isOpen = false;
     element.close();
-    opener?.focus();
+    opener.focus();
     onClose();
   }
 
@@ -92,10 +91,9 @@ export function joinView(t: Text, onClose: () => void): JoinView {
     get isOpen() {
       return isOpen;
     },
-    open(link, from) {
+    open(link) {
       if (isOpen) return;
       isOpen = true;
-      opener = from;
       copy.clear();
       if (address.textContent !== link) {
         setText(address, link);
