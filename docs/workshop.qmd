@@ -32,6 +32,9 @@ The trainer link opens everything, and the page cannot show it again.
 Keep it to yourself.
 The history of your browser also keeps it, so use a private window or delete that entry.
 A browser that synchronises its history can copy the link to your other devices.
+"Copy trainer link" also puts the link on the clipboard.
+A clipboard manager can keep it, and a shared clipboard can send it to your other devices.
+After you save the link, clear the clipboard history.
 :::
 
 ::: {.callout-warning}

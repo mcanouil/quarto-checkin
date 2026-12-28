@@ -19,7 +19,7 @@ export type { Person } from "./live-session";
 const RECORD = "trainer";
 const SECRET = "owner-secret";
 
-export type TrainerErrorKey = "no-answer" | "link-mismatch" | "other-session" | "other-tab" | "not-ended";
+export type TrainerErrorKey = "wrong-secret" | "no-answer" | "link-mismatch" | "other-session" | "other-tab" | "not-ended";
 
 /** Adds the key of the text that tells the person, in their language, what happened. */
 const told = <E extends Error>(key: TrainerErrorKey, error: E) => Object.assign(error, { key });
@@ -204,8 +204,9 @@ export async function startTrainer(a: {
         expiresAfter: config.expiresAfter,
       }));
     } catch (error) {
-      if (secret === kept && error instanceof RelayFailure && error.code === "unauthorised") await forgetSecret();
-      throw error;
+      if (!(error instanceof RelayFailure) || error.code !== "unauthorised") throw error;
+      if (secret === kept) await forgetSecret();
+      throw told("wrong-secret", error);
     }
 
     const keys: SessionKeys = { sessionId, publicKey, privateKey, token, expiresAt, seqs: {} };

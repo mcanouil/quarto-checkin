@@ -2,11 +2,10 @@
 import { open, parseAnswer, parseState, seal, sharedKey } from "../shared/crypto";
 import type { Answer, LiveMessage, ParticipantState, StoredState } from "../shared/protocol";
 import type { Clock } from "./clock";
+import { quietFrom, TAG_LENGTH, tagOf } from "./derived";
 import { type RelayClient, RelayFailure } from "./relay-client";
 
 const POLL_EVERY = 10_000;
-const QUIET_AFTER = 15 * 60_000;
-const TAG = 2;
 
 /** Every time is on the clock of the relay. */
 export interface Person {
@@ -69,9 +68,9 @@ function withTags(people: Person[]): Person[] {
   }
   for (const group of groups.values()) {
     if (group.length < 2) continue;
-    let length = TAG;
-    while (new Set(group.map(({ id }) => id.slice(0, length))).size < group.length) length++;
-    for (const person of group) person.tag = person.id.slice(0, length);
+    let length = TAG_LENGTH;
+    while (new Set(group.map(({ id }) => tagOf(id, length))).size < group.length) length++;
+    for (const person of group) person.tag = tagOf(person.id, length);
   }
   return people;
 }
@@ -134,12 +133,10 @@ export function followSession(a: {
     if (!connected || !reachable) at(now() + POLL_EVERY, poll);
     // Only the relay can tell that the session is over, because the clock of this browser can change.
     at(expiresAt > now() ? expiresAt : now() + POLL_EVERY, () => void load());
-    const changes = [...rows.values()].filter(({ state }) => state && !state.paused).map(quietFrom);
+    const changes = [...rows.values()].filter(({ state }) => state && !state.paused).map((row) => quietFrom(row.receivedAt));
     const next = Math.min(...changes.filter((time) => time > now()));
     if (Number.isFinite(next)) at(next, update);
   }
-
-  const quietFrom = ({ receivedAt }: Row) => receivedAt + QUIET_AFTER;
 
   function poll(): void {
     connect();
@@ -353,7 +350,7 @@ export function followSession(a: {
             helpSince: helpStatus === "none" ? null : onRelayClock(state.help!.openedAt),
             messageTimes: Object.fromEntries(state.messages.map((m) => [m.id, onRelayClock(m.sentAt)])),
             lastChange: receivedAt,
-            quiet: !state.paused && now() >= quietFrom(row),
+            quiet: !state.paused && now() >= quietFrom(receivedAt),
             newMessages: newMessagesOf(row),
           },
         ];

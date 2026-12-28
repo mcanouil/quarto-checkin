@@ -121,6 +121,7 @@ for (const path of PAGES) {
     expect(joinLink).toContain("#checkin=");
     expect(trainerLink).toContain("#checkin-trainer=");
     await expect(page.getByText("opens everything and cannot be shown again")).toBeVisible();
+    await expect(page.getByText("The link also stays on the clipboard.")).toBeVisible();
 
     await button(page, "Copy trainer link").click();
     await expect(page.locator("body")).toHaveAttribute("data-copied", trainerLink);
@@ -274,6 +275,7 @@ test("remove, close joining, mark all as seen and end", async ({ page }) => {
   await rows(page).filter({ hasText: "Ada" }).getByRole("button", { name: "Remove" }).click();
   await button(page, "Yes, remove").click();
   await expect(rows(page)).toHaveCount(1);
+  await expect(page.locator(".checkin-bar")).toContainText("1 person · ends");
 
   await openSessionPanel(page);
   await expect(sessionPanel(page)).toContainText("New people can join");
@@ -284,7 +286,7 @@ test("remove, close joining, mark all as seen and end", async ({ page }) => {
   await expect(button(page, "Forget the owner secret on this browser")).toHaveCount(0);
 
   await button(page, "End session").click();
-  await expect(sessionPanel(page)).toContainText("End the session for 1 people?");
+  await expect(sessionPanel(page)).toContainText("End the session for 1 person?");
   await expect(button(page, "Cancel")).toBeFocused();
   await button(page, "Cancel").click();
   await expect(rows(page)).toHaveCount(1);
@@ -346,7 +348,7 @@ for (const path of PAGES) {
     const last = rows(page).last();
     await last.getByRole("button", { name: "Remove" }).click();
     await last.getByRole("button", { name: "Yes, remove" }).click();
-    const error = page.getByRole("alert").filter({ hasText: "The relay did not accept this" });
+    const error = page.getByRole("alert").filter({ hasText: "The relay did not answer." });
     await expect(error).toBeInViewport({ ratio: 1 });
     await expect(last).toBeInViewport();
     const isOnTop = await error.evaluate((element) => {
@@ -425,7 +427,7 @@ test("a failed action shows next to its control in the session panel", async ({ 
   await openSessionPanel(page);
   await page.route(`${RELAY}/**`, (route) => route.abort());
   await button(page, "Close joining").click();
-  const error = sessionPanel(page).getByRole("alert").filter({ hasText: "The relay did not accept this" });
+  const error = sessionPanel(page).getByRole("alert").filter({ hasText: "The relay did not answer." });
   await expect(error).toBeInViewport();
   const { y, height } = (await button(page, "Close joining").boundingBox())!;
   expect((await error.boundingBox())!.y - (y + height)).toBeLessThan(40);
