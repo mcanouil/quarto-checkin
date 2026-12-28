@@ -4,7 +4,7 @@ export interface CheckinConfig {
   relay: string;
   /** The relative path from the page to the root of the site, ending in `/`. */
   root: string;
-  expiresAfter?: number;
+  expiresAfter: number;
   privacy: {
     controller: string;
     contact: string;

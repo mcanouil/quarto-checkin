@@ -3,12 +3,11 @@
 import {
   fits,
   idOf,
-  newKeyPair,
+  newIdentity,
   newToken,
   open,
   parseAnswer,
   parseProgress,
-  publicKeyText,
   seal,
   SealError,
   sharedKey,
@@ -21,11 +20,12 @@ import {
   type Message,
   type ParticipantState,
   type Place,
+  type Progress,
 } from "../shared/protocol";
 import type { Clock } from "./clock";
 import type { Link } from "./head";
 import type { Page } from "./page";
-import { currentProvider, onProgress, type Progress } from "./progress";
+import { currentProvider, onProgress } from "./progress";
 import { type RelayClient, RelayFailure } from "./relay-client";
 import type { Store } from "./store";
 
@@ -156,9 +156,7 @@ function checkLength(value: string, longest: number, what: string): string {
 }
 
 async function newPerson(): Promise<Person> {
-  const keys = await newKeyPair(false);
-  const publicKey = await publicKeyText(keys.publicKey);
-  return { id: await idOf(publicKey), keys, publicKey, token: newToken() };
+  return { ...(await newIdentity(false)), token: newToken() };
 }
 
 /** The provider belongs to the site, so a wrong value must not stop help and messages. */
@@ -522,19 +520,20 @@ export async function startParticipant(a: {
   // Answers.
 
   async function receive(session: Session, envelope: Envelope | null): Promise<void> {
-    if (envelope === null) return;
+    // The relay repeats the last answer in each reply.
+    if (envelope === null || envelope.seq <= session.answeredAt) return;
     const { sessionId, trainerKey } = session;
     const { id, keys } = session.person!;
     const direction = "to-participant";
     let answer: Answer;
     try {
       const key = await sharedKey(keys.privateKey, trainerKey, sessionId, direction);
-      answer = parseAnswer(await open(key, { sessionId, direction, envelope }));
+      answer = parseAnswer(await open(key, { sessionId, participantId: id, direction, envelope }));
     } catch {
       // Only the trainer can seal an answer, so this one counts as none.
       return;
     }
-    if (envelope.participantId !== id || envelope.seq !== answer.time) return;
+    if (envelope.seq !== answer.time) return;
     await updateOf(session, (current) => {
       if (answer.time <= current.answeredAt) return current;
       const next = { ...current, answeredAt: answer.time, messagesSeen: answer.messagesSeen };

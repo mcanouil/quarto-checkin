@@ -1,5 +1,5 @@
 // The calls to a running relay that the check and the load run share.
-import { hashToken, idOf, newKeyPair, newToken, publicKeyText } from "../src/shared/crypto";
+import { hashToken, newIdentity, newToken } from "../src/shared/crypto";
 import { type ErrorCode, type LiveMessage, PROTOCOL_VERSION } from "../src/shared/protocol";
 
 const TIMEOUT = 20_000;
@@ -38,9 +38,7 @@ export async function call<T>(base: string, method: string, path: string, token?
 
 /** A key pair with its ID and a new token. The private key stays in `keys`. */
 export async function newPerson(): Promise<Person & { keys: CryptoKeyPair }> {
-  const keys = await newKeyPair(true);
-  const publicKey = await publicKeyText(keys.publicKey);
-  return { keys, publicKey, id: await idOf(publicKey), token: newToken() };
+  return { ...(await newIdentity(true)), token: newToken() };
 }
 
 export async function startSession(base: string, secret: string, publicKey: string, trainerToken: string) {

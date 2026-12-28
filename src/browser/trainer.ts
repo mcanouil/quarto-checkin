@@ -4,8 +4,7 @@ import {
   hashToken,
   idOf,
   importPrivate,
-  newKeyPair,
-  publicKeyText,
+  newIdentity,
   trainerToken,
 } from "../shared/crypto";
 import type { Clock } from "./clock";
@@ -19,7 +18,6 @@ export type { Person } from "./live-session";
 
 const RECORD = "trainer";
 const SECRET = "owner-secret";
-const DEFAULT_HOURS = 72;
 
 export type TrainerErrorKey = "no-answer" | "link-mismatch" | "other-session" | "other-tab" | "not-ended";
 
@@ -192,18 +190,19 @@ export async function startTrainer(a: {
     const secret = typed?.trim() || kept;
     if (!secret) throw new Error("Type the owner secret first.");
 
-    const pair = await newKeyPair(true);
-    const publicKey = await publicKeyText(pair.publicKey);
+    const { id: sessionId, keys: pair, publicKey } = await newIdentity(true);
     const scalar = await exportPrivate(pair.privateKey);
-    const sessionId = await idOf(publicKey);
     const token = await trainerToken(scalar, sessionId);
     const privateKey = await importPrivate(scalar, publicKey);
 
     let expiresAt: number;
     try {
       const trainerTokenHash = await hashToken(token);
-      const expiresAfter = config.expiresAfter ?? DEFAULT_HOURS;
-      ({ expiresAt } = await relay.createSession(secret, { publicKey, trainerTokenHash, expiresAfter }));
+      ({ expiresAt } = await relay.createSession(secret, {
+        publicKey,
+        trainerTokenHash,
+        expiresAfter: config.expiresAfter,
+      }));
     } catch (error) {
       if (secret === kept && error instanceof RelayFailure && error.code === "unauthorised") await forgetSecret();
       throw error;

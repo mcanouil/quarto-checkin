@@ -5,12 +5,12 @@ import {
   hashToken,
   idOf,
   importPrivate,
+  newIdentity,
   newKeyPair,
   newToken,
   open,
   parseAnswer,
   parseState,
-  publicKeyText,
   seal,
   sharedKey,
   trainerToken,
@@ -22,9 +22,8 @@ const unreadable = { name: "SealError", reason: "unreadable" };
 const tooLarge = { name: "SealError", reason: "too-large" };
 
 async function person() {
-  const pair = await newKeyPair(true);
-  const publicKey = await publicKeyText(pair.publicKey);
-  return { key: pair.privateKey, publicKey, id: await idOf(publicKey) };
+  const { keys, publicKey, id } = await newIdentity(true);
+  return { key: keys.privateKey, publicKey, id };
 }
 
 type Person = Awaited<ReturnType<typeof person>>;
@@ -50,7 +49,7 @@ async function sendState(from: Person, trainer: Person, content: unknown, seq = 
 async function readState(trainer: Person, envelope: Envelope, from = envelope.publicKey) {
   const direction = "to-trainer";
   const key = await sharedKey(trainer.key, from, trainer.id, direction);
-  return open(key, { sessionId: trainer.id, direction, envelope });
+  return open(key, { sessionId: trainer.id, participantId: envelope.participantId, direction, envelope });
 }
 
 async function sendAnswer(trainer: Person, to: Person, content: unknown) {
@@ -69,7 +68,7 @@ async function sendAnswer(trainer: Person, to: Person, content: unknown) {
 async function readAnswer(own: Person, trainer: Person, envelope: Envelope) {
   const direction = "to-participant";
   const key = await sharedKey(own.key, trainer.publicKey, trainer.id, direction);
-  return open(key, { sessionId: trainer.id, direction, envelope });
+  return open(key, { sessionId: trainer.id, participantId: envelope.participantId, direction, envelope });
 }
 
 /** Changes the first character, which always changes the first byte. */
@@ -98,7 +97,7 @@ describe("sealing", () => {
     const state = await sendState(ada, trainer, "from Ada");
     const key = await sharedKey(bob.key, trainer.publicKey, trainer.id, "to-trainer");
     await expect(
-      open(key, { sessionId: trainer.id, direction: "to-trainer", envelope: state }),
+      open(key, { sessionId: trainer.id, participantId: ada.id, direction: "to-trainer", envelope: state }),
     ).rejects.toMatchObject(unreadable);
   });
 
@@ -108,12 +107,22 @@ describe("sealing", () => {
     await expect(readState(trainer, forged)).rejects.toMatchObject(unreadable);
   });
 
+  test("an envelope of another participant than the expected one does not open", async () => {
+    const { trainer, ada, bob } = await room();
+    const envelope = await sendState(ada, trainer, "from Ada");
+    const key = await sharedKey(trainer.key, ada.publicKey, trainer.id, "to-trainer");
+    const read = (participantId: string) =>
+      open(key, { sessionId: trainer.id, participantId, direction: "to-trainer", envelope });
+    expect(await read(ada.id)).toBe("from Ada");
+    await expect(read(bob.id)).rejects.toMatchObject(unreadable);
+  });
+
   test("an answer from another key than the session's does not open", async () => {
     const { trainer, ada, bob } = await room();
     const forged = await sendAnswer({ ...bob, id: trainer.id }, ada, "done");
     const key = await sharedKey(ada.key, bob.publicKey, trainer.id, "to-participant");
     await expect(
-      open(key, { sessionId: trainer.id, direction: "to-participant", envelope: forged }),
+      open(key, { sessionId: trainer.id, participantId: ada.id, direction: "to-participant", envelope: forged }),
     ).rejects.toMatchObject(unreadable);
   });
 
@@ -127,7 +136,10 @@ describe("sealing", () => {
         change: Partial<Envelope>,
         sessionId = trainer.id,
         direction: Direction = "to-trainer",
-      ) => open(key, { sessionId, direction, envelope: { ...envelope, ...change } });
+      ) => {
+        const changed = { ...envelope, ...change };
+        return open(key, { sessionId, participantId: changed.participantId, direction, envelope: changed });
+      };
       expect(await read({})).toBe("hello");
       return { envelope, read, bob };
     }
@@ -190,7 +202,7 @@ describe("sealing", () => {
       direction: "to-trainer",
     });
     const read = (key: CryptoKey) =>
-      open(key, { sessionId: trainer.id, direction: "to-participant", envelope });
+      open(key, { sessionId: trainer.id, participantId: envelope.participantId, direction: "to-participant", envelope });
     await expect(read(toTrainer)).rejects.toMatchObject(unreadable);
 
     const right = await seal(toAda, {
@@ -198,7 +210,12 @@ describe("sealing", () => {
       publicKey: trainer.publicKey,
       direction: "to-participant",
     });
-    const answer = { sessionId: trainer.id, direction: "to-participant", envelope: right } as const;
+    const answer = {
+      sessionId: trainer.id,
+      participantId: right.participantId,
+      direction: "to-participant",
+      envelope: right,
+    } as const;
     expect(await open(toAda, answer)).toBe("hello");
     await expect(open(toTrainer, answer)).rejects.toMatchObject(unreadable);
   });
@@ -283,7 +300,7 @@ describe("vectors from another implementation", () => {
     const own = await importPrivate(trainer.scalar, trainer.publicKey);
     const key = await sharedKey(own, participant.publicKey, sessionId, "to-trainer");
     const envelope = vectors.state.envelope as Envelope;
-    const content = await open(key, { sessionId, direction: "to-trainer", envelope });
+    const content = await open(key, { sessionId, participantId: envelope.participantId, direction: "to-trainer", envelope });
     expect(parseState(content)).toEqual(vectors.state.content);
   });
 
@@ -291,7 +308,7 @@ describe("vectors from another implementation", () => {
     const own = await importPrivate(participant.scalar, participant.publicKey);
     const key = await sharedKey(own, trainer.publicKey, sessionId, "to-participant");
     const envelope = vectors.answer.envelope as Envelope;
-    const content = await open(key, { sessionId, direction: "to-participant", envelope });
+    const content = await open(key, { sessionId, participantId: envelope.participantId, direction: "to-participant", envelope });
     expect(parseAnswer(content)).toEqual(vectors.answer.content);
   });
 });

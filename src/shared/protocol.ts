@@ -1,5 +1,4 @@
 // The message format that the browser and the relay share.
-import type { Progress } from "../browser/progress";
 
 export const PROTOCOL_VERSION = 1;
 
@@ -30,6 +29,17 @@ export interface Help {
   id: string;
   openedAt: number;
   place: Place;
+}
+
+export interface ModuleProgress {
+  title: string;
+  opened: number;
+  total: number;
+}
+
+export interface Progress {
+  modules: ModuleProgress[];
+  boxes: { ticked: number; total: number };
 }
 
 export interface ParticipantState {

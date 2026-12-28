@@ -20,6 +20,7 @@ const PAGE = "https://course.example/intro/trainer/index.html";
 const config: CheckinConfig = {
   relay: "https://relay.example",
   root: "../",
+  expiresAfter: 72,
   privacy: { controller: "Ada", contact: "ada@course.example", legalBasis: "consent" },
   text: {},
 };

@@ -1,7 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import type { CheckinApi } from "../../src/browser/main";
-import type { Progress, ProgressProvider } from "../../src/browser/progress";
+import type { ProgressProvider } from "../../src/browser/progress";
+import type { Progress } from "../../src/shared/protocol";
 
 type CheckinWindow = Window & { quartoCheckin: CheckinApi };
 

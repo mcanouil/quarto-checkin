@@ -1,14 +1,15 @@
 // Encryption between a participant and the trainer, with Web Crypto only.
 // Every binary value is base64url without padding.
-import type { ModuleProgress, Progress } from "../browser/progress";
 import {
   type Answer,
   type Envelope,
   type Help,
   LIMITS,
   type Message,
+  type ModuleProgress,
   type ParticipantState,
   type Place,
+  type Progress,
   PROTOCOL_VERSION,
 } from "./protocol";
 
@@ -73,6 +74,13 @@ function importPublic(publicKey: string): Promise<CryptoKey> {
 /** The ID of a session or of a participant. */
 export async function idOf(publicKey: string): Promise<string> {
   return toText((await sha256(toBytes(publicKey))).slice(0, ID_BYTES));
+}
+
+/** A new key pair, with the ID that belongs to it. */
+export async function newIdentity(extractable: boolean) {
+  const keys = await newKeyPair(extractable);
+  const publicKey = await publicKeyText(keys.publicKey);
+  return { id: await idOf(publicKey), keys, publicKey };
 }
 
 export async function exportPrivate(key: CryptoKey): Promise<string> {
@@ -191,19 +199,23 @@ export async function seal(
   };
 }
 
-/** The content is not checked: give it to `parseState` or `parseAnswer`. */
+/**
+ * `participantId` is the participant that the envelope must be for.
+ * The content is not checked: give it to `parseState` or `parseAnswer`.
+ */
 export function open<T>(
   key: CryptoKey,
-  a: { sessionId: string; direction: Direction; envelope: Envelope },
+  a: { sessionId: string; participantId: string; direction: Direction; envelope: Envelope },
 ): Promise<T> {
   return readable(async () => {
     const { version, participantId, publicKey, seq, nonce, ciphertext } = a.envelope;
     if (version !== PROTOCOL_VERSION) throw new Error("The version is not known.");
+    if (participantId !== a.participantId) throw new Error("The envelope is of another participant.");
     // Without this, a participant could use their own key under the ID of another one.
     const sender = a.direction === "to-trainer" ? participantId : a.sessionId;
     if ((await idOf(publicKey)) !== sender) throw new Error("The key does not match the ID.");
 
-    const algorithm = gcm(toBytes(nonce), { ...a, participantId, seq });
+    const algorithm = gcm(toBytes(nonce), { ...a, seq });
     const padded = await crypto.subtle.decrypt(algorithm, key, toBytes(ciphertext));
     return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(unpad(padded))) as T;
   });

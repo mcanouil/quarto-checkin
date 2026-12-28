@@ -1,7 +1,6 @@
 // A clock, a store and a relay in memory. The encryption is the real one.
 import type { Clock } from "../../src/browser/clock";
 import type { Page } from "../../src/browser/page";
-import type { Progress } from "../../src/browser/progress";
 import { type RelayClient, RelayFailure } from "../../src/browser/relay-client";
 import type { Store } from "../../src/browser/store";
 import * as sealing from "../../src/shared/crypto";
@@ -12,6 +11,7 @@ import type {
   LiveMessage,
   ParticipantState,
   StoredState,
+  Progress,
 } from "../../src/shared/protocol";
 
 let pending = 0;
@@ -218,8 +218,9 @@ export class FakeRelay {
 
   async read(envelope: Envelope): Promise<ParticipantState> {
     const { sessionId } = this;
+    const { participantId } = envelope;
     const key = await sealing.sharedKey(this.keys.privateKey, envelope.publicKey, sessionId, "to-trainer");
-    return sealing.parseState(await sealing.open(key, { sessionId, direction: "to-trainer", envelope }));
+    return sealing.parseState(await sealing.open(key, { sessionId, participantId, direction: "to-trainer", envelope }));
   }
 
   /** The state of the only participant. */
@@ -500,6 +501,6 @@ export class FakePerson {
     const { sessionId } = this.relay;
     const direction = "to-participant";
     const key = await sealing.sharedKey(this.keys.privateKey, this.relay.publicKey, sessionId, direction);
-    return sealing.parseAnswer(await sealing.open(key, { sessionId, direction, envelope }));
+    return sealing.parseAnswer(await sealing.open(key, { sessionId, participantId: this.id, direction, envelope }));
   }
 }

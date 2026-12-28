@@ -1,4 +1,5 @@
 // Entry point of checkin.js. The filter adds it only to a page that has a relay.
+import type { Progress } from "../shared/protocol";
 import { startCheckLists } from "./check-lists";
 import { systemClock } from "./clock";
 import { readConfig, siteRoot } from "./config";
@@ -7,7 +8,7 @@ import type { Link } from "./head";
 import { whenParsed } from "./local-set";
 import { browserPage } from "./page";
 import { type Participant, startParticipant } from "./participant";
-import { currentProvider, provide, type Progress, type ProgressProvider } from "./progress";
+import { currentProvider, provide, type ProgressProvider } from "./progress";
 import { relayClient } from "./relay-client";
 import { openStore } from "./store";
 import { mountPanel } from "./ui/panel";

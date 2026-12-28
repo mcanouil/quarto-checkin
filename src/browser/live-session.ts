@@ -215,11 +215,10 @@ export function followSession(a: {
     if (seq === row.seq) row.unreadable = false;
     else if (seq > row.seq) {
       try {
-        if (envelope.participantId !== participantId) throw new Error("The envelope is of another participant.");
         if (seq < (seqs.get(participantId) ?? seq)) throw new Error("The state is older than the last one.");
         const direction = "to-trainer";
         const key = await sharedKey(privateKey, publicKey, sessionId, direction);
-        const state = parseState(await open(key, { sessionId, direction, envelope }));
+        const state = parseState(await open(key, { sessionId, participantId, direction, envelope }));
         Object.assign(row, { publicKey, state, seq, receivedAt, unreadable: false } satisfies Partial<Row>);
       } catch {
         // The view counts it, and the last state that could be read stays.
@@ -231,8 +230,8 @@ export function followSession(a: {
     try {
       const direction = "to-participant";
       const key = await sharedKey(privateKey, publicKey, sessionId, direction);
-      const content = parseAnswer(await open(key, { sessionId, direction, envelope: answer }));
-      if (answer.participantId === participantId && answer.seq === content.time) keepAnswer(row, content);
+      const content = parseAnswer(await open(key, { sessionId, participantId, direction, envelope: answer }));
+      if (answer.seq === content.time) keepAnswer(row, content);
     } catch {
       // Only a trainer can seal an answer, so this one counts as none.
     }

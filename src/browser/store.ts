@@ -5,7 +5,10 @@ const RECORDS = "records";
 
 export interface Store {
   get<T>(key: string): Promise<T | undefined>;
-  /** Reads and writes in one transaction, so that no change of another tab is lost. `undefined` deletes. */
+  /**
+   * Reads and writes in one transaction, so that no change of another tab is lost.
+   * `undefined` deletes, and the value that `change` was given stores nothing.
+   */
   update<T>(key: string, change: (value: T | undefined) => T | undefined): Promise<T | undefined>;
   /** Calls the listener after a change in another tab. Returns the function that stops it. */
   watch(listener: () => void): () => void;
@@ -47,11 +50,14 @@ export async function openStore(name: string): Promise<Store | null> {
         const transaction = database.transaction(RECORDS, "readwrite");
         const records = transaction.objectStore(RECORDS);
         const request = records.get(key);
+        let before: T | undefined;
         let value: T | undefined;
         let failure: unknown;
         request.onsuccess = () => {
           try {
-            value = change(request.result as T | undefined);
+            before = request.result as T | undefined;
+            value = change(before);
+            if (value === before) return;
             if (value === undefined) records.delete(key);
             else records.put(value, key);
           } catch (error) {
@@ -60,7 +66,7 @@ export async function openStore(name: string): Promise<Store | null> {
           }
         };
         transaction.oncomplete = () => {
-          channel.postMessage(null);
+          if (value !== before) channel.postMessage(null);
           resolve(value);
         };
         transaction.onabort = () => reject(failure ?? transaction.error);

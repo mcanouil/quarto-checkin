@@ -1,9 +1,9 @@
-import { type Browser, type BrowserContext, expect, type Page, test } from "@playwright/test";
+import { type Browser, expect, type Page, test } from "@playwright/test";
 import type { CheckinApi } from "../../src/browser/main";
 import type { Trainer, TrainerView } from "../../src/browser/trainer";
 import { bundle } from "./bundle";
-import { later } from "./helpers";
-import { ownerSecret, RELAY } from "./trainer";
+import { later, record } from "./helpers";
+import { ownerSecret } from "./trainer";
 
 type Modules = typeof import("../../src/browser/trainer") &
   typeof import("../../src/browser/relay-client") &
@@ -141,28 +141,6 @@ test("the trainer link opens the session in another browser", async ({ browser, 
   await other.close();
   await ada.context().close();
 });
-
-/** Records every request to the relay, with its body and the messages of its sockets. */
-function record(context: BrowserContext, sent: Promise<string>[]) {
-  context.on("request", (request) => {
-    if (!request.url().startsWith(RELAY)) return;
-    const read = async () => {
-      const headers = Object.entries(await request.allHeaders()).flat();
-      const body = request.postData() ?? "";
-      const values = body === "" ? [] : Object.values(JSON.parse(body) as Record<string, unknown>);
-      // Encoded text is as clear as the text itself.
-      const decoded = values.map((value) => Buffer.from(String(value), "base64url").toString("latin1"));
-      return [request.method(), decodeURIComponent(request.url()), ...headers, body, ...decoded].join("\n");
-    };
-    sent.push(read());
-  });
-  context.on("page", (page) =>
-    page.on("websocket", (socket) => {
-      sent.push(Promise.resolve(`SOCKET\n${socket.url()}`));
-      socket.on("framesent", ({ payload }) => sent.push(Promise.resolve(`FRAME\n${payload.toString()}`)));
-    }),
-  );
-}
 
 test("the relay receives nothing of the trainer in clear", async ({ browser }) => {
   const context = await browser.newContext({ baseURL: "http://localhost:4173" });

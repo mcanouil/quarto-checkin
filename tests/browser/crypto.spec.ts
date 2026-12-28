@@ -23,7 +23,7 @@ test("a key from its scalar opens an envelope from another implementation", asyn
     const own = await importPrivate(trainer.scalar, trainer.publicKey);
     const key = await sharedKey(own, participant.publicKey, sessionId, direction);
     const envelope = { ...state.envelope, version: 1 as const };
-    return open(key, { sessionId, direction, envelope });
+    return open(key, { sessionId, participantId: envelope.participantId, direction, envelope });
   }, vectors);
   expect(content).toEqual(vectors.state.content);
 });

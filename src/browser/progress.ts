@@ -1,16 +1,6 @@
 // The progress interface: the tracker reads the course through a provider.
 // It touches no page, so any module can import it.
-
-export interface ModuleProgress {
-  title: string;
-  opened: number;
-  total: number;
-}
-
-export interface Progress {
-  modules: ModuleProgress[];
-  boxes: { ticked: number; total: number };
-}
+import type { Progress } from "../shared/protocol";
 
 export interface ProgressProvider {
   read(): Progress;

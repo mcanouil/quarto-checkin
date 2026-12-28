@@ -427,7 +427,7 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
     helpHeading,
     helpList,
     everyone,
-    h("label", { class: "checkin-sort" }, t("trainer-sort"), order),
+    h("label", {}, t("trainer-sort"), order),
     nobody,
     table,
     messagesHeading,

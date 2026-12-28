@@ -1,7 +1,7 @@
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 import type { CheckinApi } from "../../src/browser/main";
 import type { Participant } from "../../src/browser/participant";
-import { refuseStorage } from "./helpers";
+import { later, record, refuseStorage } from "./helpers";
 import { newSession, RELAY } from "./trainer";
 
 type Session = Awaited<ReturnType<typeof newSession>>;
@@ -41,12 +41,7 @@ async function join(page: Page, path = "/setup.html") {
 
 /** Lets the time of the pages pass until the only participant has this state. */
 async function expectState(context: BrowserContext, expected: Record<string, unknown>) {
-  await expect
-    .poll(async () => {
-      await context.clock.runFor(5000);
-      return session.states();
-    })
-    .toEqual([expect.objectContaining(expected)]);
+  await later(context, 5000, () => session.states()).toEqual([expect.objectContaining(expected)]);
 }
 
 test("the state follows a page change and a reload", async ({ context, page }) => {
@@ -96,12 +91,7 @@ test("help is seen, then done", async ({ context, page }) => {
   const messagesSeen = [state!.messages[0]!.id];
 
   const expectView = (expected: Record<string, unknown>) =>
-    expect
-      .poll(async () => {
-        await context.clock.runFor(5000);
-        return view(page);
-      })
-      .toMatchObject(expected);
+    later(context, 5000, () => view(page)).toMatchObject(expected);
   await session.answer({ helpId, helpStatus: "seen", messagesSeen });
   await expectView({ help: "seen", messages: [{ seen: true }] });
   await session.answer({ helpId, helpStatus: "done", messagesSeen });
@@ -160,18 +150,7 @@ test("the relay receives nothing in clear", async ({ context, page }) => {
     module: "zq-module-marker",
   };
   const requests: Promise<string>[] = [];
-  context.on("request", (request) => {
-    if (!request.url().startsWith(RELAY)) return;
-    const read = async () => {
-      const headers = Object.entries(await request.allHeaders()).flat();
-      const body = request.postData() ?? "";
-      // Encoded text is as clear as the text itself.
-      const values = body === "" ? [] : Object.values(JSON.parse(body) as Record<string, unknown>);
-      const decoded = values.map((value) => Buffer.from(String(value), "base64url").toString("latin1"));
-      return [request.method(), decodeURIComponent(request.url()), ...headers, body, ...decoded].join("\n");
-    };
-    requests.push(read());
-  });
+  record(context, requests);
 
   await page.goto(session.joinLink(`/${markers.path}.html`));
   await page.evaluate((title) => {

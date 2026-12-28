@@ -57,6 +57,7 @@ page_has '"dpo":"dpo@example.org"'
 page_has '"policyUrl":"https://example.org/privacy"'
 page_has '"join":"Join"'
 page_has '"leave":"Leave"'
+page_lacks 'checkin-trainer'
 
 render ok-localhost 0
 silent
@@ -111,7 +112,7 @@ says 'privacy.controller'
 says 'privacy.contact'
 says 'privacy.legal-basis'
 
-# The page of the trainer gets its script only there, and leaves no trace without a relay.
+# The page of the trainer gets its script, and leaves no trace without a relay.
 render trainer 0
 silent
 page_has 'checkin-trainer.js'
@@ -121,8 +122,6 @@ for fixture in trainer-off trainer-slides; do
 	silent
 	page_lacks 'checkin-trainer'
 done
-render ok 0
-page_lacks 'checkin-trainer'
 
 # A page below the root of a website points back to it.
 mkdir -p site/pages

@@ -87,7 +87,7 @@ test("a key that cannot be exported survives a reload", async ({ page }) => {
     return {
       publicKey: own,
       extractable: pair.privateKey.extractable,
-      content: await open(key, { sessionId, direction, envelope }),
+      content: await open(key, { sessionId, participantId, direction, envelope }),
     };
   });
   expect(result).toEqual({ publicKey, extractable: false, content: "works" });
@@ -113,10 +113,13 @@ test("50 parallel changes from two tabs all count", async ({ context }) => {
 test("a tab hears of the changes of another tab, until it stops", async ({ context }) => {
   const [own, other] = [await context.newPage(), await context.newPage()];
   for (const tab of [own, other]) await visit(tab);
-  const change = (tab: Page) =>
-    tab.evaluate(async () => {
-      await (await (window as unknown as TestWindow).checkinTest.openStore("a"))!.update("name", () => "Ada");
-    });
+  const change = (tab: Page, name: string) =>
+    tab.evaluate(async (value) => {
+      const store = (await (window as unknown as TestWindow).checkinTest.openStore("a"))!;
+      // Nothing changes here, so no tab must hear of it.
+      await store.update("name", (before) => before);
+      await store.update("name", () => value);
+    }, name);
   const changes = () => own.evaluate(() => (window as unknown as TestWindow).changes);
 
   await own.evaluate(async () => {
@@ -127,7 +130,7 @@ test("a tab hears of the changes of another tab, until it stops", async ({ conte
     // Its own change must not count.
     await store.update("name", () => "Bob");
   });
-  await change(other);
+  await change(other, "Ada");
   await expect.poll(changes).toBe(1);
 
   await own.evaluate(async () => {
@@ -137,7 +140,7 @@ test("a tab hears of the changes of another tab, until it stops", async ({ conte
     target.changes = 0;
     (await target.checkinTest.openStore("a"))!.watch(() => (target.changes += 10));
   });
-  await change(other);
+  await change(other, "Grace");
   await expect.poll(changes).toBe(10);
 });
 

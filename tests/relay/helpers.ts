@@ -4,7 +4,7 @@ import { runInDurableObject } from "cloudflare:test";
 import { expect, vi } from "vitest";
 import worker from "../../relay/src/index";
 import type { Env } from "../../relay/src/session";
-import { hashToken, idOf, newKeyPair, newToken, publicKeyText } from "../../src/shared/crypto";
+import { hashToken, newIdentity, newToken } from "../../src/shared/crypto";
 import { type Envelope, type ErrorCode, PROTOCOL_VERSION } from "../../src/shared/protocol";
 
 export const HOUR = 3_600_000;
@@ -45,8 +45,8 @@ export function expectOk(reply: Reply, body: unknown = {}) {
 }
 
 export async function person() {
-  const publicKey = await publicKeyText((await newKeyPair(false)).publicKey);
-  return { publicKey, id: await idOf(publicKey), token: newToken() };
+  const { publicKey, id } = await newIdentity(false);
+  return { publicKey, id, token: newToken() };
 }
 
 export type Person = Awaited<ReturnType<typeof person>>;

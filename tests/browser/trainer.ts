@@ -1,6 +1,7 @@
 // A trainer without a page: it starts a session on the local relay and reads what arrives.
 import { readFileSync } from "node:fs";
-import { call, newPerson, startSession } from "../../relay/client";
+import { newPerson, startSession } from "../../relay/client";
+import { relayClient } from "../../src/browser/relay-client";
 import {
   exportPrivate,
   open,
@@ -9,9 +10,10 @@ import {
   sharedKey,
   trainerToken,
 } from "../../src/shared/crypto";
-import type { Answer, ParticipantState, StoredState } from "../../src/shared/protocol";
+import type { Answer, ParticipantState } from "../../src/shared/protocol";
 
 export const RELAY = "http://localhost:8787";
+const relay = relayClient(RELAY);
 
 // A `.dev.vars` that exists already can hold another secret than the example.
 export const ownerSecret = () => /^OWNER_SECRET=(.+)$/m.exec(readFileSync("relay/.dev.vars", "utf8"))![1]!;
@@ -19,9 +21,8 @@ export const ownerSecret = () => /^OWNER_SECRET=(.+)$/m.exec(readFileSync("relay
 export async function newSession() {
   const { id: sessionId, keys, publicKey, token } = await newPerson();
   await startSession(RELAY, ownerSecret(), publicKey, token);
-  const address = `/v1/sessions/${sessionId}`;
 
-  const rows = async () => (await call<{ states: StoredState[] }>(RELAY, "GET", `${address}/states`, token)).states;
+  const rows = async () => (await relay.states(sessionId, token)).states;
 
   return {
     joinLink: (path: string) => `${path}#checkin=${sessionId}`,
@@ -30,9 +31,9 @@ export async function newSession() {
     async states(): Promise<ParticipantState[]> {
       const direction = "to-trainer";
       return Promise.all(
-        (await rows()).map(async ({ envelope }) => {
+        (await rows()).map(async ({ participantId, envelope }) => {
           const key = await sharedKey(keys.privateKey, envelope.publicKey, sessionId, direction);
-          return parseState(await open(key, { sessionId, direction, envelope }));
+          return parseState(await open(key, { sessionId, participantId, direction, envelope }));
         }),
       );
     },
@@ -52,11 +53,11 @@ export async function newSession() {
         direction,
         content: { ...content, time },
       });
-      await call(RELAY, "PUT", `${address}/participants/${participantId}/answer`, token, answer);
+      await relay.putAnswer(sessionId, participantId, token, answer);
     },
 
     async end(): Promise<void> {
-      await call(RELAY, "DELETE", address, token);
+      await relay.endSession(sessionId, token);
     },
   };
 }
@@ -86,7 +87,7 @@ export async function newLinkedSession() {
           direction,
           content,
         });
-        await call(RELAY, "PUT", `/v1/sessions/${sessionId}/participants/${person.id}`, person.token, envelope);
+        await relay.putState(sessionId, person.token, envelope);
       };
       const first: ParticipantState = {
         sentAt: Date.now(),

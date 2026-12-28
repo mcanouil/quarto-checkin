@@ -78,7 +78,12 @@ async function main(base: string, secret: string): Promise<void> {
       });
       const { envelope } = await Promise.race([state, late]).finally(() => clearTimeout(timer));
       const key = await sharedKey(trainer.keys.privateKey, envelope.publicKey, trainer.id, "to-trainer");
-      const content = parseState(await open(key, { sessionId: trainer.id, direction: "to-trainer", envelope }));
+      const content = parseState(await open(key, {
+        sessionId: trainer.id,
+        participantId: participant.id,
+        direction: "to-trainer",
+        envelope,
+      }));
       if (content.name !== sent.name) throw new Error("The state changed on the way. Deploy the relay again.");
     });
 
