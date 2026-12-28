@@ -157,6 +157,7 @@ format:
   # `atelier-html` rather than configure it, silently dropping the theme, the
   # bundled scripts, and the social-metadata filter.
   atelier-html:
+    lightbox: true
     # assets/theme.scss stays last, so a repository can still override an accent.
     # The terminal preset is dark in both bundles, so both lists are needed.
     theme:
