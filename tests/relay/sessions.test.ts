@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers";
 import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import type { Env } from "../../relay/src/session";
-import { SessionStore } from "../../relay/src/store";
+import { JOINS, SessionStore } from "../../relay/src/store";
 import { hashToken, newToken } from "../../src/shared/crypto";
 import { LIMITS } from "../../src/shared/protocol";
 import {
@@ -270,6 +270,24 @@ describe("joining, leaving and removing", () => {
     expect((await send(at, first, 2)).status).toBe(200);
     expectOk(await call("DELETE", pathOf(at, first), { token: first.token }));
     expect((await send(at, late)).status).toBe(200);
+  });
+
+  test("departures do not free the joins of a session", async () => {
+    const at = await room();
+    const known = await joined(at);
+    const { token } = at.trainer;
+    for (let count = 1; count < JOINS - 1; count++) {
+      const who = await joined(at);
+      expectOk(await call("DELETE", pathOf(at, who), { token: count % 2 === 0 ? who.token : token }));
+    }
+    // A removal that finds no participant takes no join.
+    expectOk(await call("DELETE", pathOf(at, await person()), { token }));
+    const last = await joined(at);
+    const late = await person();
+    expectError(await send(at, late), "full");
+    expect((await send(at, known, 2)).status).toBe(200);
+    expectOk(await call("DELETE", pathOf(at, last), { token: last.token }));
+    expectError(await send(at, late), "full");
   });
 
   test("closed joining stops new participants only", async () => {
