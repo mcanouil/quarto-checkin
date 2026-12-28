@@ -90,7 +90,7 @@ format:
 
 The interface is in English, French, German and Spanish.
 The `lang` of the document selects the language, and English is the default.
-To change a text, give its key under `language`:
+To change a text, give its key under `language`, in `_quarto.yml`, in `_metadata.yml` or in a document:
 
 ```yaml
 language:
