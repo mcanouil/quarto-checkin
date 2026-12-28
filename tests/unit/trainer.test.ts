@@ -81,6 +81,7 @@ describe("starting", () => {
       status: "none",
       people: [],
       unreadable: 0,
+      unlisted: 0,
       joining: false,
       expiresAt: null,
       secretKept: false,
@@ -579,6 +580,55 @@ describe("the trainer's other rights", () => {
     await trainer.remove(ada.id);
     expect(names(trainer)).toEqual(["Bob"]);
     expect([...relay.blocked]).toEqual([ada.id]);
+  });
+
+  /** Puts a state that cannot be read in the place of the one that the relay holds. */
+  function spoil({ id }: FakePerson) {
+    const row = relay.rows.get(id)!;
+    relay.rows.set(id, { ...row, envelope: { ...row.envelope, seq: row.envelope.seq + 1, nonce: "AAAAAAAAAAAAAAAA" } });
+  }
+
+  async function unlisted(...names: string[]) {
+    await started();
+    const people: FakePerson[] = [];
+    for (const name of names) people.push(await FakePerson.join(relay, name));
+    for (const person of people) spoil(person);
+    return people;
+  }
+
+  test("removes and blocks everyone who is not in the list, and tells how many", async () => {
+    const [one, two] = await unlisted("One", "Two");
+    await FakePerson.join(relay, "Ada");
+    const trainer = await open();
+    expect(trainer.view).toMatchObject({ unreadable: 2, unlisted: 2 });
+    relay.cut();
+    expect(await trainer.removeUnlisted()).toEqual({ removed: 2 });
+    expect(trainer.view).toMatchObject({ unreadable: 0, unlisted: 0 });
+    expect(names(trainer)).toEqual(["Ada"]);
+    expect([...relay.blocked].sort()).toEqual([one!.id, two!.id].sort());
+  });
+
+  test("keeps a person who is in the list, although the latest state cannot be read", async () => {
+    const { trainer } = await started();
+    const ada = await FakePerson.join(relay, "Ada");
+    await settle();
+    spoil(ada);
+    relay.cut();
+    await settle();
+    clock.advance(10 * SECOND);
+    await settle();
+    expect(trainer.view).toMatchObject({ unreadable: 1, unlisted: 0, people: [{ name: "Ada" }] });
+    expect(await trainer.removeUnlisted()).toEqual({ removed: 0 });
+    expect(names(trainer)).toEqual(["Ada"]);
+    expect([...relay.blocked]).toEqual([]);
+  });
+
+  test("tells how many the relay did not remove", async () => {
+    await unlisted("One");
+    const trainer = await open();
+    relay.failures.set("removeParticipant", "offline");
+    expect(await trainer.removeUnlisted()).toMatchObject({ removed: 0, failure: { code: "offline" } });
+    expect(trainer.view.unlisted).toBe(1);
   });
 
   test("joining closes and opens", async () => {

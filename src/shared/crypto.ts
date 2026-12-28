@@ -22,6 +22,8 @@ const KEY_BYTES = 32;
 const ID_BYTES = 16;
 const NONCE_BYTES = 12;
 const LENGTH_BYTES = 4;
+/** AES-GCM adds its tag to the padded content. */
+const TAG_BYTES = 16;
 
 export class SealError extends Error {
   override readonly name = "SealError";
@@ -154,6 +156,11 @@ function gcm(
   const parts = ["checkin", PROTOCOL_VERSION, a.sessionId, a.participantId, a.seq, a.direction];
   return { name: "AES-GCM", iv: nonce, additionalData: utf8(parts.join("|")) };
 }
+
+/** The length of each ciphertext that `seal` can make, as text. The relay accepts no other. */
+export const CIPHERTEXT_LENGTHS: readonly number[] = LIMITS.buckets.map(
+  (bucket) => toText(new Uint8Array(bucket + TAG_BYTES)).length,
+);
 
 /** Writes the length and the content, then zeros up to the next bucket. */
 function pad(content: Bytes): Bytes {
