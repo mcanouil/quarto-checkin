@@ -89,3 +89,16 @@ test("the real session of the same website stays", async ({ page }) => {
   await expect(page.getByText("Live", { exact: true })).toBeVisible();
   await expect(people(page)).toHaveText(["Ada"]);
 });
+
+test("the demonstration in another tab does not end this one", async ({ page, context }) => {
+  await openDemo(page);
+  const other = await context.newPage();
+  await other.goto(DEMO);
+  // The browser keeps the key, so there is none to type.
+  await button(other, "Start session").click();
+  await expect(people(other)).toHaveCount(5);
+  // Time for a message of the other tab to arrive.
+  await page.waitForTimeout(500);
+  await expect(page.getByText("Live", { exact: true })).toBeVisible();
+  await expect(people(page)).toHaveCount(5);
+});

@@ -13,6 +13,11 @@ document.getElementById("checkin-config")!.textContent = JSON.stringify({ ...con
 // Firefox asks the visitor before it keeps data, and there is nothing to keep here.
 navigator.storage.persist = async () => false;
 
+// Each tab has a relay of its own, so a tab must not hear that another one deleted the keys of its session.
+window.BroadcastChannel = class extends EventTarget {
+  postMessage(): void {}
+} as unknown as typeof BroadcastChannel;
+
 const requests = `${config.relay}/v1/`;
 const network = window.fetch.bind(window);
 window.fetch = async (input, init) => {

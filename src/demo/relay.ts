@@ -15,6 +15,17 @@ interface Session {
   timers: ReturnType<typeof setTimeout>[];
 }
 
+interface Person {
+  id: string;
+  name: string;
+  publicKey: string;
+  key: CryptoKey;
+  seq: number;
+  last: Content;
+}
+
+const NOTHING: Content = { paused: false, place: null, progress: null, help: null, messages: [] };
+
 type Send = (message: LiveMessage) => void;
 
 class Refusal extends Error {
@@ -99,21 +110,23 @@ export class DemoRelay {
       timers: [],
     };
 
-    const people = new Map<string, Awaited<ReturnType<typeof newcomer>>>();
-    for (const { name, ago, content } of firstPeople(now)) {
+    const people = new Map<string, Person>();
+    const join = async (name: string) => {
       const person = await newcomer(session, name);
       people.set(name, person);
-      await this.#send(session, person, content, now - ago);
+      return person;
+    };
+    for (const { name, ago, content } of firstPeople(now)) {
+      await this.#send(session, await join(name), content, now - ago);
     }
     for (const { after, name, next } of STEPS) {
       const act = async () => {
-        let person = people.get(name);
-        if (person === undefined) {
-          if (!session.joining) return;
-          person = await newcomer(session, name);
-          people.set(name, person);
-        } else if (!session.rows.has(person.id)) return;
-        await this.#send(session, person, next(person.last!, Date.now()), Date.now());
+        const known = people.get(name);
+        // Nobody joins a closed session, and a person who was removed does not come back.
+        if (known ? !session.rows.has(known.id) : !session.joining) return;
+        const person = known ?? (await join(name));
+        const now = Date.now();
+        await this.#send(session, person, next(person.last, now), now);
       };
       session.timers.push(setTimeout(() => void act(), after));
     }
@@ -121,7 +134,7 @@ export class DemoRelay {
     return { sessionId: session.id, expiresAt: session.expiresAt };
   }
 
-  async #send(session: Session, person: Awaited<ReturnType<typeof newcomer>>, content: Content, at: number) {
+  async #send(session: Session, person: Person, content: Content, at: number) {
     person.last = content;
     const envelope = await seal(person.key, {
       sessionId: session.id,
@@ -151,8 +164,8 @@ export class DemoRelay {
   }
 }
 
-async function newcomer(session: Session, name: string) {
+async function newcomer(session: Session, name: string): Promise<Person> {
   const { id, keys, publicKey } = await newIdentity(false);
   const key = await sharedKey(keys.privateKey, session.publicKey, session.id, "to-trainer");
-  return { id, name, publicKey, key, seq: 0, last: null as Content | null };
+  return { id, name, publicKey, key, seq: 0, last: NOTHING };
 }
