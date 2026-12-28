@@ -1,0 +1,121 @@
+---
+title: "Checkin"
+subtitle: "See where each workshop participant is, and who needs help."
+description: "Install Checkin, add it to a Quarto course website, and see workshop progress and help requests live."
+authors:
+  - name: "Mickaël Canouil"
+    orcid: "0000-0002-3396-4549"
+    url: "https://mickael.canouil.fr"
+page-layout: full
+title-block-style: none
+toc: false
+anchor-sections: false
+---
+
+::: {.atelier-landing}
+
+::: {.atelier-hero .centred .gradient .glow}
+
+::: {.atelier-hero-text}
+
+[Quarto filter]{.atelier-eyebrow}
+
+# Checkin
+
+[See where each workshop participant is, and who needs help.]{.atelier-lead}
+
+::: {.atelier-actions}
+
+[Get started](#quick-start){.btn .btn-primary .btn-lg}
+[Try the panel](try.qmd){.btn .btn-outline-primary .btn-lg}
+
+:::
+
+::: {.panel-tabset}
+
+## Terminal
+
+```{.bash filename="Terminal"}
+quarto add {{< var extension.reference >}}
+```
+
+Quarto installs the extension in the `_extensions` directory.
+If you use version control, commit that directory.
+
+## Quarto Wizard
+
+Install it from your editor with [Quarto Wizard](https://m.canouil.dev/quarto-wizard):
+
+::: {.btn-group role="group" aria-label="Quarto Wizard installer options"}
+
+[Visual Studio Code](vscode://mcanouil.quarto-wizard/install?repo={{< var extension.wizard-reference >}}){.btn .btn-outline-primary title="Install {{< var extension.reference >}} in Visual Studio Code using the Quarto Wizard extension."}
+[Positron](positron://mcanouil.quarto-wizard/install?repo={{< var extension.wizard-reference >}}){.btn .btn-outline-primary title="Install {{< var extension.reference >}} in Positron using the Quarto Wizard extension."}
+[VSCodium](vscodium://mcanouil.quarto-wizard/install?repo={{< var extension.wizard-reference >}}){.btn .btn-outline-primary title="Install {{< var extension.reference >}} in VSCodium using the Quarto Wizard extension."}
+
+:::
+
+:::
+
+:::
+
+:::
+
+In a workshop, people work at their own pace.
+You cannot see who is stuck unless you walk round the room.
+
+With Checkin, a participant opens a join link, types a name, and works through your course website.
+You see their page, their ticked boxes, and their requests for help on one live page.
+Their browser encrypts all of it, and only you can read it.
+Nobody creates an account.
+
+![The trainer page during a session. A request for help is first, then the list of participants.](assets/screenshots/trainer.png){fig-alt="Trainer page with one help request from Bob and a table of three participants, their page, modules and boxes."}
+
+## Quick start
+
+You need a relay: a small server on your Cloudflare account that passes the encrypted data.
+[Deploy the relay](deploy.qmd) first.
+
+Then add this to the `_quarto.yml` file of your course website:
+
+```{.yaml filename="_quarto.yml"}
+filters:
+  - checkin
+
+extensions:
+  checkin:
+    relay: https://checkin-relay.<account>.workers.dev
+    privacy:
+      controller: Example Training
+      contact: privacy@example.org
+      legal-basis: legitimate-interests
+      interests: Helping participants during the workshop
+```
+
+Add the trainer page to one page of the website:
+
+```{.markdown filename="trainer.qmd"}
+::: {.checkin-trainer}
+:::
+```
+
+Give a list a box for each item:
+
+```{.markdown filename="exercise.qmd"}
+::: {.checkin-list}
+
+- Install Quarto.
+- Render your first page.
+
+:::
+```
+
+Render the website, open the trainer page, and [start a session](workshop.qmd).
+
+## Where it works
+
+Checkin needs Quarto 1.8.26 or later.
+It works on HTML pages and dashboards.
+It adds nothing to other formats, such as Reveal.js slides or PDF, and a `.checkin-list` stays a plain list there.
+Without the `relay` option, it adds nothing to a page.
+
+:::
