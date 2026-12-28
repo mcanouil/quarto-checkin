@@ -53,6 +53,11 @@ async function participant(browser: Browser, joinLink: string, name: string) {
   return { context, page, panel };
 }
 
+test("the key of a trainer link does not stay in the page", async ({ page }) => {
+  await openSession(page);
+  expect(await page.evaluate(() => window.quartoCheckin?.link)).toBeNull();
+});
+
 for (const path of PAGES) {
   test(`without a session, ${path} shows only the start form and asks the relay nothing`, async ({ page }) => {
     const asked: string[] = [];
@@ -195,6 +200,8 @@ test("tags, quiet and paused show as text, and the tab title counts the requests
   await expect(rows(page).filter({ hasText: "quiet" })).toHaveCount(2);
   await expect(rows(page).filter({ hasText: "paused" })).toHaveCount(1);
   await expect(page).toHaveTitle(/^\(1\) Trainer/);
+  // Playwright reports a callback that still fetches at the end as a failure of the next test.
+  await page.unrouteAll({ behavior: "ignoreErrors" });
 });
 
 test("a new request is announced, and progress is not", async ({ page }) => {
