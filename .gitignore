@@ -10,3 +10,12 @@ _site/
 node_modules/
 test-results/
 playwright-report/
+.cloudflare/
+.wrangler/
+.env
+.env.*
+!.env.example
+.dev.vars
+
+# A load run keeps its session here.
+.load-session.json

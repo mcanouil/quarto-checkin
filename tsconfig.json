@@ -11,5 +11,6 @@
     "noUncheckedIndexedAccess": true,
     "noEmit": true
   },
-  "include": ["src", "tests", "*.config.ts"]
+  "include": ["src", "tests", "benchmarks", "relay/check.ts", "relay/client.ts", "*.config.ts"],
+  "exclude": ["tests/relay"]
 }
