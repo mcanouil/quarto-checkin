@@ -36,14 +36,14 @@ beforeEach(() => {
 });
 
 /** Opens the trainer page in a tab. */
-async function open(link: Link = null, a: { from?: FakeBrowser; clock?: FakeClock; config?: CheckinConfig } = {}) {
+async function open(link: Link = null, a: { from?: FakeBrowser; clock?: FakeClock; config?: CheckinConfig; pageUrl?: string } = {}) {
   const trainer = await startTrainer({
     config: a.config ?? config,
     link,
     store: (a.from ?? browser).tab(),
     relay: relay.client,
     clock: a.clock ?? clock,
-    pageUrl: new URL(PAGE),
+    pageUrl: new URL(a.pageUrl ?? PAGE),
   });
   await settle();
   return trainer;
@@ -94,6 +94,13 @@ describe("starting", () => {
     expect(trainer.joinLink()).toBe(joinLink);
     expect(trainerLink).toMatch(new RegExp(`^${PAGE}#checkin-trainer=${relay.sessionId}\\.[\\w-]{43}$`));
     expect(trainer.view).toMatchObject({ status: "live", joining: true, expiresAt: clock.now() + 72 * HOUR });
+  });
+
+  test("outside a project, the join link is the address of the page of the trainer", async () => {
+    const pageUrl = `${PAGE}?from=mail#start`;
+    const trainer = await open(null, { config: { ...config, root: "./", standalone: true }, pageUrl });
+    const { joinLink } = await trainer.start(OWNER_SECRET);
+    expect(joinLink).toBe(`${PAGE}#checkin=${relay.sessionId}`);
   });
 
   test("uses the duration of the site", async () => {

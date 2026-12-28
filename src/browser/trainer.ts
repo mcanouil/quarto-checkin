@@ -139,7 +139,9 @@ export async function startTrainer(a: {
   // The links.
 
   function joinLinkOf(sessionId: string): string {
-    const url = new URL(config.root, pageUrl);
+    // The root of a single document is its folder, and nothing is served there for it.
+    const url = new URL(config.standalone ? pageUrl : new URL(config.root, pageUrl));
+    url.search = "";
     url.hash = `checkin=${sessionId}`;
     return url.href;
   }

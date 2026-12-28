@@ -615,3 +615,8 @@ test("names keep their capitals", async ({ page }) => {
   await session.add({ name: "McAda" });
   await expect(names(page)).toHaveCSS("text-transform", "none");
 });
+
+test("a single document starts a session, and its join link opens that document", async ({ page }) => {
+  const { joinLink } = await startWithForm(page, "/single/example.html");
+  expect(joinLink).toMatch(/\/single\/example\.html#checkin=[\w-]{22}$/);
+});

@@ -48,7 +48,7 @@ end
 
 --- Build the configuration that the browser code receives.
 --- @param options table The `extensions.checkin` options, with the defaults of `_schema.yml`
---- @return table CheckinConfig, without `root` and `text`
+--- @return table CheckinConfig, without `root`, `standalone` and `text`
 function M.read(options)
 	local relay = text(options.relay)
 	local privacy = options.privacy or {}
