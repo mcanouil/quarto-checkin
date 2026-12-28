@@ -20,7 +20,7 @@ for (const site of sites) {
     // A relative link then keeps the folder of the site.
     test.use({ baseURL: `http://localhost:4173/${site.name}/` });
 
-    for (const colorScheme of site.schemes as ("light" | "dark")[]) {
+    for (const colorScheme of site.schemes) {
       for (const screen of SCREENS) {
         const name = [site.name, ...(site.schemes.length > 1 ? [colorScheme] : []), screen.name].join("-");
         test(name, async ({ browserName, page }) => {
