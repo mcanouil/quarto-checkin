@@ -1,6 +1,6 @@
-import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import type { CheckinConfig } from "../../src/browser/config";
+import { textOf } from "../language";
 import { newSession } from "./trainer";
 
 // One piece of text for each item of "Notice" in the specification.
@@ -17,18 +17,6 @@ const names = {
   de: { details: "Wie Ihre Daten verwendet werden", join: "Teilnehmen", myData: "Was gesehen wird", download: "Meine Daten herunterladen" },
   es: { details: "Cómo se usan sus datos", join: "Unirse", myData: "Lo que ve su formador", download: "Descargar mis datos" },
 };
-
-/** The interface text of one language, as checkin.lua writes it. */
-function textOf(language: string): Record<string, string> {
-  const file = language === "en" ? "_language.yml" : `_language-${language}.yml`;
-  const lines = readFileSync(`_extensions/checkin/${file}`, "utf8").split("\n");
-  return Object.fromEntries(
-    lines.flatMap((line) => {
-      const match = /^checkin-([\w-]+): "(.*)"$/.exec(line);
-      return match ? [[match[1]!, match[2]!]] : [];
-    }),
-  );
-}
 
 async function show(page: Page, language: keyof typeof items, privacy: Partial<CheckinConfig["privacy"]> = {}) {
   const session = await newSession();
@@ -53,7 +41,7 @@ async function show(page: Page, language: keyof typeof items, privacy: Partial<C
 
 test("the four languages have the same keys", () => {
   const keys = Object.keys(textOf("en")).sort();
-  for (const language of ["fr", "de", "es"]) expect(Object.keys(textOf(language)).sort()).toEqual(keys);
+  for (const language of ["fr", "de", "es"] as const) expect(Object.keys(textOf(language)).sort()).toEqual(keys);
 });
 
 for (const language of ["en", "fr", "de", "es"] as const) {

@@ -116,7 +116,7 @@ describe("starting", () => {
 
   test("a wrong owner secret keeps no key and no secret", async () => {
     const trainer = await open();
-    await expect(trainer.start("a-wrong-secret")).rejects.toMatchObject({ code: "unauthorised" });
+    await expect(trainer.start("a-wrong-secret")).rejects.toMatchObject({ code: "unauthorised", key: "wrong-secret" });
     expect(browser.records.size).toBe(0);
     expect(trainer.view).toMatchObject({ status: "none", secretKept: false });
   });
