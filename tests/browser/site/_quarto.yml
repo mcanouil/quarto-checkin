@@ -3,6 +3,8 @@ project:
 
 website:
   title: Course
+  page-navigation: true
+  back-to-top-navigation: true
   sidebar:
     contents:
       - index.qmd
@@ -22,4 +24,9 @@ extensions:
       contact: privacy@example.org
       legal-basis: consent
 
-format: html
+format:
+  html:
+    respect-user-color-scheme: true
+    theme:
+      light: default
+      dark: [default, dark.scss]

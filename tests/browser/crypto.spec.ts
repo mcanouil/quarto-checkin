@@ -1,20 +1,13 @@
 import { expect, test } from "@playwright/test";
-import { build } from "esbuild";
 import vectors from "../unit/vectors.json" with { type: "json" };
+import { bundle } from "./bundle";
 
 type Crypto = typeof import("../../src/shared/crypto");
 
 let script: string;
 
 test.beforeAll(async () => {
-  const { outputFiles } = await build({
-    entryPoints: ["src/shared/crypto.ts"],
-    bundle: true,
-    format: "iife",
-    globalName: "checkinCrypto",
-    write: false,
-  });
-  script = outputFiles[0]!.text;
+  script = await bundle("checkinCrypto", "shared/crypto");
 });
 
 test.beforeEach(async ({ page }) => {

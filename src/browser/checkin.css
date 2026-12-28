@@ -11,3 +11,152 @@
 .checkin-list input[type="checkbox"] {
   margin-right: 0.5em;
 }
+
+.checkin-ui [hidden] {
+  display: none !important;
+}
+
+/* Quarto makes the content as tall as the window, so the room for the button is inside it. */
+body:has(.checkin-launcher:not([hidden])) :is(#quarto-content, .nav-footer),
+body:has(.checkin-launcher:not([hidden])):not(:has(#quarto-content)) {
+  padding-bottom: 4rem;
+}
+
+.checkin-launcher,
+.checkin-panel {
+  position: fixed;
+  right: 1rem;
+  z-index: 1100;
+  border: 1px solid var(--bs-border-color, GrayText);
+  border-radius: 0.5rem;
+  background: var(--bs-body-bg, Canvas);
+  color: var(--bs-body-color, CanvasText);
+  box-shadow: 0 0.25rem 1rem rgb(0 0 0 / 20%);
+}
+
+.checkin-launcher {
+  bottom: 1rem;
+  max-width: calc(100vw - 2rem);
+  min-height: 2.5rem;
+  padding: 0.25rem 1rem;
+}
+
+.checkin-panel {
+  bottom: 4.5rem;
+  box-sizing: border-box;
+  width: min(24rem, 100vw - 2rem);
+  max-height: calc(100dvh - 6rem);
+  overflow-y: auto;
+  padding: 1rem;
+  font-size: 0.9rem;
+}
+
+.checkin-panel h2,
+.checkin-panel h3 {
+  margin: 0 0 0.5rem;
+  border: 0;
+  padding: 0;
+  font-size: 1.1rem;
+}
+
+.checkin-panel h3 {
+  margin-top: 0.75rem;
+  font-size: 0.95rem;
+}
+
+.checkin-head,
+.checkin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+
+.checkin-head {
+  justify-content: space-between;
+}
+
+.checkin-field {
+  display: block;
+  margin-bottom: 0.5rem;
+}
+
+.checkin-field input,
+.checkin-field textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  border: 1px solid var(--bs-border-color, GrayText);
+  border-radius: 0.25rem;
+  background: var(--bs-body-bg, Field);
+  color: inherit;
+  padding: 0.25rem 0.5rem;
+}
+
+.checkin-button {
+  min-width: 24px;
+  min-height: 2rem;
+  border: 1px solid var(--bs-border-color, GrayText);
+  border-radius: 0.25rem;
+  background: transparent;
+  color: inherit;
+  padding: 0.25rem 0.75rem;
+}
+
+.checkin-primary {
+  border-width: 2px;
+  border-color: currentColor;
+  font-weight: 600;
+}
+
+.checkin-button[aria-disabled="true"] {
+  border-style: dashed;
+}
+
+.checkin-state {
+  font-weight: 600;
+}
+
+.checkin-error:not(:empty) {
+  border-left: 0.25rem solid currentColor;
+  padding-left: 0.5rem;
+  font-weight: 600;
+}
+
+.checkin-error:empty {
+  margin: 0;
+}
+
+.checkin-messages {
+  list-style: none;
+  padding: 0;
+}
+
+.checkin-messages li {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+  margin-bottom: 0.25rem;
+}
+
+.checkin-message {
+  flex: 1;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.checkin-panel pre {
+  color: inherit;
+  max-height: 12rem;
+  overflow: auto;
+}
+
+.checkin-announcer {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
