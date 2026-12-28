@@ -36,6 +36,8 @@ local function interface_text(meta)
 			file:close()
 		end
 	end
+	-- `meta.language` holds only what the document says, and it can be the path of a file.
+	sources[#sources + 1] = PANDOC_WRITER_OPTIONS.variables.quarto.language
 
 	local result = {}
 	for _, source in ipairs(sources) do
@@ -44,13 +46,6 @@ local function interface_text(meta)
 			if short then
 				result[short] = pandoc.utils.stringify(value)
 			end
-		end
-	end
-	-- `meta.language` holds only what the document says, and it can be the path of a file.
-	for key, value in pairs(PANDOC_WRITER_OPTIONS.variables.quarto.language) do
-		local short = key:match("^checkin%-(.+)$")
-		if short then
-			result[short] = tostring(value)
 		end
 	end
 	return result
