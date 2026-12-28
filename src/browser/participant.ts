@@ -530,7 +530,8 @@ export async function startParticipant(a: {
       const key = await sharedKey(keys.privateKey, trainerKey, sessionId, direction);
       answer = parseAnswer(await open(key, { sessionId, participantId: id, direction, envelope }));
     } catch {
-      // Only the trainer can seal an answer, so this one counts as none.
+      // This participant holds the key too, but the relay stores an answer only with the token of the trainer.
+      // An answer that does not open counts as none.
       return;
     }
     if (envelope.seq !== answer.time) return;
