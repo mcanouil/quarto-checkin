@@ -233,8 +233,8 @@ export async function startParticipant(a: {
   let removalAt: number | null = 0;
   let removing = false;
   let heardAt = Number.NEGATIVE_INFINITY;
-  /** The tab became visible, and has not heard from the relay since. */
-  let justShown = false;
+  /** When this tab last became visible. */
+  let shownAt = Number.NEGATIVE_INFINITY;
   let expiryCheckAt = 0;
   let sending: Promise<void> | null = null;
   let asking = false;
@@ -354,12 +354,8 @@ export async function startParticipant(a: {
   function askAt(waiting: number[]): number {
     const now = clock.now();
     const isNew = waiting.some((time) => time <= now && now < time + NEW);
-    return afterPause(heardAt, isNew || justShown ? EVERY : EVERY_LATER);
-  }
-
-  function heard(): void {
-    heardAt = clock.now();
-    justShown = false;
+    const isBack = shownAt <= now && shownAt > heardAt;
+    return afterPause(heardAt, isNew || isBack ? EVERY : EVERY_LATER);
   }
 
   function plan(): void {
@@ -504,7 +500,7 @@ export async function startParticipant(a: {
       content: thatFits(contentOf(session, session.sentAt)),
     });
     const { answer, expiresAt } = await relay.putState(sessionId, token, envelope);
-    heard();
+    heardAt = clock.now();
     const kept = await updateOf(session, (current) => ({
       ...current,
       phase: "joined",
@@ -578,7 +574,7 @@ export async function startParticipant(a: {
     } catch (error) {
       if (!(await endedBy(error, session))) offline = true;
     } finally {
-      heard();
+      heardAt = clock.now();
       asking = false;
       show();
       plan();
@@ -878,7 +874,7 @@ export async function startParticipant(a: {
   });
   page.onUse(() => void capture(true).catch(report));
   page.onVisibility(() => {
-    justShown = page.visible();
+    if (page.visible()) shownAt = clock.now();
     plan();
   });
   onProgress(() => void capture(false).catch(report));

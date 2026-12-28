@@ -486,7 +486,7 @@ describe("answers", () => {
     expect(relay.count("answer")).toBe(10);
   });
 
-  test("are asked for at once when a tab that waits for long becomes visible", async () => {
+  test("are asked for at once, and once only, when a tab that waits for long becomes visible", async () => {
     const participant = await joined();
     await participant.askHelp();
     await clock.advance(10 * 60 * SECOND);
@@ -498,6 +498,20 @@ describe("answers", () => {
     expect(relay.count("answer")).toBe(before + 1);
     await clock.advance(59 * SECOND);
     expect(relay.count("answer")).toBe(before + 1);
+  });
+
+  test("a participant who waits and changes something all the time makes 240 requests an hour at most", async () => {
+    const participant = await joined();
+    await participant.askHelp();
+    await clock.advance(120 * SECOND);
+    course.tick();
+    await settle();
+    const before = relay.calls.length;
+    for (let time = 0; time < HOUR; time += 5 * SECOND) {
+      course.tick();
+      await clock.advance(5 * SECOND);
+    }
+    expect(relay.calls.length - before).toBeLessThanOrEqual(240);
   });
 
   test("a full session that waits for 8 hours uses half of the free daily requests of Cloudflare", async () => {
@@ -786,6 +800,20 @@ describe("a browser that misbehaves", () => {
     await clock.advance(SECOND);
     expect(relay.count("answer")).toBe(1);
     expect((await relay.state()).place?.title).toBe("Other");
+  });
+
+  test("a clock that is set back after the tab became visible does not bring back the quick pace", async () => {
+    const participant = await joined();
+    await participant.askHelp();
+    await clock.advance(10 * 60 * SECOND);
+    page.show(true);
+    await settle();
+    clock.time -= HOUR;
+    await participant.rename("Grace");
+    await settle();
+    const before = relay.count("answer");
+    await clock.advance(10 * 60 * SECOND);
+    expect(relay.count("answer")).toBe(before + 10);
   });
 });
 
