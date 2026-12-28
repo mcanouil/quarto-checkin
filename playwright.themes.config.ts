@@ -3,6 +3,8 @@ import { defineConfig, devices } from "@playwright/test";
 export default defineConfig({
   testDir: "tests/themes",
   fullyParallel: true,
+  // The trainer page has many controls, and each is measured in four states.
+  timeout: 120_000,
   globalTeardown: "./tests/themes/sheet.mjs",
   use: { baseURL: "http://localhost:4173" },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],

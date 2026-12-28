@@ -68,7 +68,7 @@ You see their page, their ticked boxes, and their requests for help on one live 
 Their browser encrypts all of it, and only you can read it.
 Nobody creates an account.
 
-![The trainer page during a session. A request for help is first, then the list of participants.](assets/screenshots/trainer.png){fig-alt="Trainer page with one help request from Bob and a table of three participants, their page, modules and boxes."}
+![The trainer page during a session. A request for help is first, then the list of participants.](assets/screenshots/trainer.png){fig-alt="Trainer page with a help request from Bob at the top, then a table of three participants with their page, modules and boxes, then one new message."}
 
 ## Quick start
 

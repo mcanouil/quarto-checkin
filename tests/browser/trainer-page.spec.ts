@@ -1,7 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
-import { type Browser, expect, type Page, test } from "@playwright/test";
+import { type Browser, expect, type Locator, type Page, test } from "@playwright/test";
 import jsQR from "jsqr";
 import type { ParticipantState } from "../../src/shared/protocol";
+import { checkControls } from "./checks";
 import { later } from "./helpers";
 import { newLinkedSession, ownerSecret, RELAY } from "./trainer";
 
@@ -21,17 +22,49 @@ const button = (page: Page, name: string) => page.getByRole("button", { name, ex
 const requests = (page: Page) => page.getByRole("list", { name: /^Needs help/ }).getByRole("listitem");
 const rows = (page: Page) => page.getByRole("table").getByRole("row").filter({ has: page.getByRole("cell") });
 const names = (page: Page) => rows(page).getByRole("rowheader");
-const announcer = (page: Page) => page.locator(".checkin-trainer .checkin-announcer");
+const announcer = (page: Page) => page.locator(".checkin-ui > [role=status]");
+const joinView = (page: Page) => page.getByRole("dialog", { name: "Join the workshop", exact: true });
+const sessionPanel = (page: Page) => page.getByRole("dialog", { name: "Session", exact: true });
+const joinLinkIn = (page: Page) => joinView(page).locator(".checkin-join-link");
 
-async function startWithForm(page: Page, path = "/trainer.html") {
+async function start(page: Page, path = "/trainer.html") {
   await page.goto(path);
   await page.getByLabel("Owner secret").fill(ownerSecret());
   await button(page, "Start session").click();
   await expect(page.getByLabel("Trainer link")).toBeVisible();
-  return {
-    joinLink: await page.getByLabel("Join link", { exact: true }).inputValue(),
-    trainerLink: await page.getByLabel("Trainer link").inputValue(),
-  };
+}
+
+async function readJoinLink(page: Page): Promise<string> {
+  await button(page, "Show the join link").click();
+  const link = await joinLinkIn(page).innerText();
+  await joinView(page).getByRole("button", { name: "Close", exact: true }).click();
+  await expect(joinView(page)).toBeHidden();
+  return link;
+}
+
+async function startWithForm(page: Page, path = "/trainer.html") {
+  await start(page, path);
+  return { joinLink: await readJoinLink(page), trainerLink: await page.getByLabel("Trainer link").inputValue() };
+}
+
+async function openSessionPanel(page: Page) {
+  await button(page, "Session").click();
+  await expect(sessionPanel(page)).toBeVisible();
+}
+
+/** Reads the QR code from the pixels on the screen, as a phone does. */
+async function readCode(page: Page, code: Locator): Promise<string | undefined> {
+  const picture = (await code.screenshot()).toString("base64");
+  const { data, width, height } = await page.evaluate(async (picture) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${picture}`;
+    await image.decode();
+    const { width, height } = image;
+    const context = Object.assign(document.createElement("canvas"), { width, height }).getContext("2d")!;
+    context.drawImage(image, 0, 0);
+    return { data: Array.from(context.getImageData(0, 0, width, height).data), width, height };
+  }, picture);
+  return jsQR(new Uint8ClampedArray(data), width, height)?.data;
 }
 
 async function openSession(page: Page, path = "/trainer.html") {
@@ -39,6 +72,12 @@ async function openSession(page: Page, path = "/trainer.html") {
   await page.goto(session.trainerLink(path));
   await expect(page.getByText("Live", { exact: true })).toBeVisible();
   return session;
+}
+
+async function openSessionWithoutSocket(page: Page) {
+  const session = await newLinkedSession();
+  await page.goto(session.trainerLink("/trainer.html"));
+  await expect(page.getByText("Not live, updated every 10 seconds", { exact: true })).toBeVisible();
 }
 
 async function participant(browser: Browser, joinLink: string, name: string) {
@@ -83,21 +122,15 @@ for (const path of PAGES) {
     expect(trainerLink).toContain("#checkin-trainer=");
     await expect(page.getByText("opens everything and cannot be shown again")).toBeVisible();
 
-    for (const [name, link] of [["Copy join link", joinLink], ["Copy trainer link", trainerLink]] as const) {
-      await button(page, name).click();
-      await expect(page.locator("body")).toHaveAttribute("data-copied", link);
-    }
-
-    const image = await page.getByRole("img", { name: "QR code of the join link" }).evaluate(async (svg) => {
-      const picture = new Image();
-      picture.src = `data:image/svg+xml,${encodeURIComponent(new XMLSerializer().serializeToString(svg))}`;
-      await picture.decode();
-      const canvas = Object.assign(document.createElement("canvas"), { width: 400, height: 400 });
-      const context = canvas.getContext("2d")!;
-      context.drawImage(picture, 0, 0, 400, 400);
-      return Array.from(context.getImageData(0, 0, 400, 400).data);
-    });
-    expect(jsQR(new Uint8ClampedArray(image), 400, 400)?.data).toBe(joinLink);
+    await button(page, "Copy trainer link").click();
+    await expect(page.locator("body")).toHaveAttribute("data-copied", trainerLink);
+    await button(page, "Show the join link").click();
+    await button(page, "Copy the link").click();
+    await expect(page.locator("body")).toHaveAttribute("data-copied", joinLink);
+    await expect(joinView(page).getByRole("status")).toHaveText("Copied");
+    await page.keyboard.press("Escape");
+    await expect(joinView(page)).toBeHidden();
+    await expect(button(page, "Show the join link")).toBeFocused();
 
     await button(page, "Hide the trainer link").click();
     await button(page, "Keep it shown").click();
@@ -108,8 +141,7 @@ for (const path of PAGES) {
     await page.reload();
     await expect(page.getByText("Live", { exact: true })).toBeVisible();
     await expect(page.getByLabel("Trainer link")).toHaveCount(0);
-    await button(page, "Join link").click();
-    await expect(page.getByLabel("Join link", { exact: true })).toHaveValue(joinLink);
+    expect(await readJoinLink(page)).toBe(joinLink);
   });
 }
 
@@ -128,8 +160,7 @@ test("requests come first, the oldest at the top, and the participant sees the a
   expect(headings.findIndex((h) => h.startsWith("Needs help"))).toBeLessThan(headings.indexOf("Everyone"));
 
   const link = await page.evaluate(() => location.href);
-  await button(page, "Join link").click();
-  const ada = await participant(browser, await page.getByLabel("Join link", { exact: true }).inputValue(), "Ada");
+  const ada = await participant(browser, await readJoinLink(page), "Ada");
   expect(link).not.toContain("#");
   await ada.panel.getByRole("button", { name: "I need help" }).click();
   const request = requests(page).filter({ hasText: "Ada" });
@@ -217,7 +248,8 @@ test("a new request is announced, and progress is not", async ({ page }) => {
 });
 
 test("the owner secret is kept, and can be forgotten", async ({ page }) => {
-  await startWithForm(page);
+  await start(page);
+  await openSessionPanel(page);
   await button(page, "End session").click();
   await button(page, "Yes, end the session").click();
   await expect(button(page, "Start session")).toBeVisible();
@@ -232,18 +264,28 @@ test("remove, close joining, mark all as seen and end", async ({ page }) => {
   const session = await openSession(page);
   await session.add({ name: "Ada", messages: [message("first")] });
   await session.add({ name: "Bob", messages: [message("second")] });
-  await expect(page.getByRole("heading", { name: "Messages (2, 2 new)" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Messages 2 new", exact: true })).toBeVisible();
+  const fresh = page.locator(".checkin-messages li").getByText("new", { exact: true });
+  await expect(fresh).toHaveCount(2);
   await button(page, "Mark all as seen").click();
-  await expect(page.getByRole("heading", { name: "Messages (2, 0 new)" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Messages", exact: true })).toBeVisible();
+  await expect(fresh).toHaveCount(0);
 
   await rows(page).filter({ hasText: "Ada" }).getByRole("button", { name: "Remove" }).click();
   await button(page, "Yes, remove").click();
   await expect(rows(page)).toHaveCount(1);
 
+  await openSessionPanel(page);
+  await expect(sessionPanel(page)).toContainText("New people can join");
   await button(page, "Close joining").click();
   await expect(button(page, "Open joining")).toBeVisible();
+  await expect(sessionPanel(page)).toContainText("New people cannot join");
+  // A trainer link does not bring the owner secret to this browser.
+  await expect(button(page, "Forget the owner secret on this browser")).toHaveCount(0);
 
   await button(page, "End session").click();
+  await expect(sessionPanel(page)).toContainText("End the session for 1 people?");
+  await expect(button(page, "Cancel")).toBeFocused();
   await button(page, "Cancel").click();
   await expect(rows(page)).toHaveCount(1);
   await button(page, "End session").click();
@@ -254,9 +296,7 @@ test("remove, close joining, mark all as seen and end", async ({ page }) => {
 
 test("without the socket, the page says that it is not live", async ({ page }) => {
   await page.routeWebSocket(/\/live/, (socket) => socket.close());
-  const session = await newLinkedSession();
-  await page.goto(session.trainerLink("/trainer.html"));
-  await expect(page.getByText("Not live, updated every 10 seconds", { exact: true })).toBeVisible();
+  await openSessionWithoutSocket(page);
 });
 
 test("HTML in a name or a message shows as text", async ({ page }) => {
@@ -266,6 +306,178 @@ test("HTML in a name or a message shows as text", async ({ page }) => {
   await expect(requests(page)).toContainText("<b>bold</b>");
   await expect(page.locator(".checkin-trainer :is(img, b)")).toHaveCount(0);
 });
+
+for (const path of PAGES) {
+  test(`the join view on ${path} holds nothing private`, async ({ browser, page }) => {
+    const { joinLink } = await startWithForm(page, path);
+    const ada = await participant(browser, joinLink, "Ada");
+    await ada.panel.getByRole("button", { name: "I need help" }).click();
+    await ada.panel.getByRole("textbox", { name: "Message to the trainer" }).fill("my secret question");
+    await ada.panel.getByRole("button", { name: "Send", exact: true }).click();
+    await expect(requests(page)).toContainText("Ada");
+    await expect(page.locator(".checkin-messages")).toContainText("my secret question");
+    await expect(page.getByLabel("Trainer link")).toBeVisible();
+
+    await button(page, "Show the join link").click();
+    const view = joinView(page);
+    const words = (await view.innerText()).split("\n").filter((line) => line.trim() !== "");
+    expect(words.sort()).toEqual(["Close", "Copy the link", "Join the workshop", joinLink].sort());
+    const markup = await view.evaluate((element) => element.outerHTML);
+    for (const hidden of ["Ada", "secret question", "#checkin-trainer="]) expect(markup).not.toContain(hidden);
+
+    expect(await view.evaluate((element) => element.matches(":modal"))).toBe(true);
+    const { width, height } = page.viewportSize()!;
+    expect(await view.boundingBox()).toEqual({ x: 0, y: 0, width, height });
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      expect(await readCode(page, view.getByRole("img", { name: "QR code of the join link" })), colorScheme).toBe(joinLink);
+    }
+    await ada.context.close();
+  });
+
+  test(`the error of an action in the lists stays in view on ${path}`, async ({ page }) => {
+    // The header of the test site shows only below 992 px.
+    await page.setViewportSize({ width: 900, height: 600 });
+    const session = await newLinkedSession();
+    await Promise.all(Array.from({ length: 40 }, (_, index) => session.add({ name: `P${index + 10}` })));
+    await page.goto(session.trainerLink(path));
+    await expect(rows(page)).toHaveCount(40);
+    await page.route(`${RELAY}/**`, (route) => route.abort());
+    const last = rows(page).last();
+    await last.getByRole("button", { name: "Remove" }).click();
+    await last.getByRole("button", { name: "Yes, remove" }).click();
+    const error = page.getByRole("alert").filter({ hasText: "The relay did not accept this" });
+    await expect(error).toBeInViewport({ ratio: 1 });
+    await expect(last).toBeInViewport();
+    const isOnTop = await error.evaluate((element) => {
+      const { left, top, width, height } = element.getBoundingClientRect();
+      return element.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+    });
+    expect(isOnTop).toBe(true);
+  });
+}
+
+test("the join view does not open by itself after the start", async ({ page }) => {
+  await start(page);
+  await expect(page.getByText("opens everything and cannot be shown again")).toBeVisible();
+  await expect(page.getByText("Live", { exact: true })).toBeVisible();
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+});
+
+test("a request that arrives while the join view is open is announced after it closes", async ({ page }) => {
+  const session = await openSession(page);
+  const ada = await session.add({ name: "Ada" });
+  await expect(rows(page)).toHaveCount(1);
+  const regions = page.locator(".checkin-announcer");
+  const allEmpty = async () => {
+    await expect(regions).not.toHaveCount(0);
+    expect((await regions.allTextContents()).join("")).toBe("");
+  };
+
+  await button(page, "Show the join link").click();
+  await ada({ help: help(0) });
+  await expect(page).toHaveTitle(/^\(1\)/);
+  await allEmpty();
+  await ada({});
+  await expect(page).toHaveTitle(/^Trainer/);
+  await page.keyboard.press("Escape");
+  await expect(joinView(page)).toBeHidden();
+  await allEmpty();
+
+  await button(page, "Show the join link").click();
+  await ada({ help: help(0) });
+  await expect(page).toHaveTitle(/^\(1\)/);
+  await allEmpty();
+  await page.keyboard.press("Escape");
+  await expect(announcer(page)).toHaveText("Ada needs help.");
+});
+
+test("a refused copy selects the link", async ({ page }) => {
+  await page.addInitScript(() => {
+    navigator.clipboard.writeText = () => Promise.reject(new DOMException("refused", "NotAllowedError"));
+  });
+  await openSession(page);
+  await button(page, "Show the join link").click();
+  await button(page, "Copy the link").click();
+  await expect(joinView(page).getByRole("status")).toHaveText("Copy the selected link.");
+  expect(await page.evaluate(() => String(getSelection()))).toBe(await joinLinkIn(page).innerText());
+});
+
+for (const name of ["Show the join link", "Session"]) {
+  test(`the end in another tab closes the dialog of "${name}"`, async ({ context, page }) => {
+    await openSession(page);
+    const other = await context.newPage();
+    await other.goto("/trainer.html");
+    await openSessionPanel(other);
+    await button(page, name).click();
+    await expect(page.locator("dialog[open]")).toHaveCount(1);
+    await button(other, "End session").click();
+    await button(other, "Yes, end the session").click();
+    await expect(page.getByText("Delete the saved trainer link.")).toBeVisible();
+    await expect(page.locator("dialog[open]")).toHaveCount(0);
+    await expect(page.locator(".checkin-trainer")).toBeFocused();
+  });
+}
+
+test("a failed action shows next to its control in the session panel", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openSession(page);
+  await openSessionPanel(page);
+  await page.route(`${RELAY}/**`, (route) => route.abort());
+  await button(page, "Close joining").click();
+  const error = sessionPanel(page).getByRole("alert").filter({ hasText: "The relay did not accept this" });
+  await expect(error).toBeInViewport();
+  const { y, height } = (await button(page, "Close joining").boundingBox())!;
+  expect((await error.boundingBox())!.y - (y + height)).toBeLessThan(40);
+});
+
+test("the button opens and closes the session panel, which forgets an open question", async ({ page }) => {
+  await openSession(page);
+  const opener = button(page, "Session");
+  await expect(opener).toHaveAttribute("aria-expanded", "false");
+  await openSessionPanel(page);
+  await expect(opener).toHaveAttribute("aria-expanded", "true");
+  await button(page, "End session").click();
+  await expect(button(page, "Yes, end the session")).toBeVisible();
+  // The panel can cover the button, which the keyboard still reaches.
+  await opener.press("Enter");
+  await expect(sessionPanel(page)).toBeHidden();
+  await openSessionPanel(page);
+  await expect(button(page, "End session")).toBeVisible();
+  await expect(button(page, "Yes, end the session")).toHaveCount(0);
+});
+
+test("forgetting the secret keeps the focus in the session panel", async ({ page }) => {
+  await start(page);
+  await openSessionPanel(page);
+  // Safari gives a button no focus on a click.
+  await button(page, "Forget the owner secret on this browser").press("Enter");
+  await expect(button(page, "Forget the owner secret on this browser")).toHaveCount(0);
+  await expect(sessionPanel(page).getByRole("heading", { name: "Session", exact: true })).toBeFocused();
+});
+
+test("a lost connection shows in the bar and in a note", async ({ page }) => {
+  await page.routeWebSocket(/\/live/, (socket) => socket.close());
+  await page.clock.install();
+  await openSessionWithoutSocket(page);
+  await page.route(`${RELAY}/**`, (route) => route.abort());
+  await later(page, 5000, () => page.getByText("Offline", { exact: true }).count()).toBe(1);
+  await expect(page.getByText("Offline. The page tries again.", { exact: true })).toBeVisible();
+});
+
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`the bar and both dialogs are readable in ${colorScheme}`, async ({ browserName, page }) => {
+    test.slow();
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+    await start(page);
+    await checkControls(page, page.locator(".checkin-trainer"), browserName);
+    await openSessionPanel(page);
+    await checkControls(page, sessionPanel(page), browserName);
+    await page.keyboard.press("Escape");
+    await button(page, "Show the join link").click();
+    await checkControls(page, joinView(page), browserName);
+  });
+}
 
 for (const path of PAGES) {
   test(`100 people stay usable on ${path}, without violations in light and dark`, async ({ page }, info) => {
@@ -301,3 +513,86 @@ for (const path of PAGES) {
     }
   });
 }
+
+test("Seen keeps its place and the focus", async ({ page }) => {
+  const session = await openSession(page);
+  await session.add({ name: "Ada", help: help(1) });
+  const sent: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().startsWith(RELAY) && request.method() !== "GET") sent.push(request.url());
+  });
+  const request = requests(page).filter({ hasText: "Ada" });
+  const seen = request.getByRole("button", { name: "Seen" });
+  await expect(seen.locator("svg")).toHaveCount(0);
+  const before = (await seen.boundingBox())!;
+  await seen.press("Enter");
+  await expect(seen).toHaveAttribute("aria-disabled", "true");
+  await expect(seen.locator("svg")).toHaveCount(1);
+  const after = (await seen.boundingBox())!;
+  for (const side of ["x", "y", "width", "height"] as const) expect(Math.abs(after[side] - before[side]), side).toBeLessThan(1);
+  await expect(seen).toBeFocused();
+  expect(sent.length).toBeGreaterThan(0);
+  const count = sent.length;
+  await seen.press("Enter");
+  await seen.press("Space");
+  // A request that does go out shows that the two presses had their turn.
+  await request.getByRole("button", { name: "Done" }).click();
+  await expect(request).toHaveCount(0);
+  expect(sent.length).toBe(count + 1);
+});
+
+test("the width of the area decides on cards", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const session = await openSession(page);
+  await session.add({ name: "Ada", progress: progress(1) });
+  await expect(rows(page)).toHaveCount(1);
+  const row = page.locator(".checkin-people tbody tr");
+  const label = () =>
+    row.locator("td").first().evaluate((element) => getComputedStyle(element, "::before").content);
+  await expect(row).toHaveCSS("display", "table-row");
+
+  await page.addStyleTag({ content: ".checkin-trainer { max-width: 600px; }" });
+  await expect(row).not.toHaveCSS("display", "table-row");
+  expect(await label()).toContain("Now on");
+  await expect(page.getByRole("table")).toHaveCount(1);
+  await expect(page.getByRole("columnheader")).toHaveCount(6);
+  await expect(names(page)).toHaveText(["Ada"]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1280);
+});
+
+test("a bar is hidden from assistive technology, and shows the part that is done", async ({ page }) => {
+  const session = await openSession(page);
+  await session.add({ name: "Ada", progress: progress(1) });
+  await session.add({ name: "Bob" });
+  const ada = rows(page).filter({ hasText: "Ada" });
+  const bar = ada.locator(".checkin-meter").first();
+  await expect(ada.getByRole("cell").nth(1)).toHaveText("1 of 2");
+  await expect(bar).toHaveAttribute("aria-hidden", "true");
+  const share = await bar.evaluate((element) => element.firstElementChild!.getBoundingClientRect().width / element.clientWidth);
+  expect(share).toBeCloseTo(0.5, 1);
+  const bob = rows(page).filter({ hasText: "Bob" });
+  await expect(bob.getByRole("cell").nth(1)).toHaveText("Not shared");
+  await expect(bob.locator(".checkin-meter:visible")).toHaveCount(0);
+  await expect(page.getByRole("progressbar")).toHaveCount(0);
+});
+
+test("an empty session shows one note and no list", async ({ page }) => {
+  const session = await openSession(page);
+  const trainer = page.locator(".checkin-trainer");
+  const nobody = trainer.locator(".checkin-note").filter({ hasText: "Nobody has joined yet." });
+  await expect(nobody).toBeVisible();
+  await expect(trainer.getByRole("heading", { level: 2 })).toHaveCount(0);
+  await expect(trainer.getByRole("list")).toHaveCount(0);
+  await expect(trainer.getByRole("table")).toHaveCount(0);
+  await expect(page.getByLabel("Sort by")).toBeHidden();
+  await session.add({ name: "Ada" });
+  await expect(rows(page)).toHaveCount(1);
+  await expect(nobody).toBeHidden();
+});
+
+test("names keep their capitals", async ({ page }) => {
+  const session = await openSession(page);
+  await page.addStyleTag({ content: "th { text-transform: uppercase; }" });
+  await session.add({ name: "McAda" });
+  await expect(names(page)).toHaveCSS("text-transform", "none");
+});

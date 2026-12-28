@@ -21,8 +21,11 @@ A test from your own connection does not show what their filter blocks.
 
 1. Open the trainer page of your website.
 2. Type the owner secret, and select "Start session".
-3. Save the trainer link now.
-4. Share the join link or its QR code with the participants.
+3. Select "Copy trainer link", and save the link now.
+4. Select "Hide the trainer link", and confirm.
+5. Select "Show the join link".
+6. Let the participants scan the QR code, or select "Copy the link" and send it to them.
+7. Select "Close".
 
 ::: {.callout-warning}
 The trainer link opens everything, and the page cannot show it again.
@@ -34,18 +37,19 @@ A browser that synchronises its history can copy the link to your other devices.
 ::: {.callout-warning}
 Do not project the trainer page.
 It shows names, requests and messages.
-To show the QR code, share the join link in your slides or on a separate screen.
+Select "Show the join link" first, then project: that view shows only the QR code and the link.
+Stop projecting before you close it.
 :::
 
 The browser keeps the owner secret, so the next session needs one click.
-"Forget the owner secret on this browser" removes it.
+To remove it, select "Session", then "Forget the owner secret on this browser".
 
 ## During the workshop
 
 A participant opens the join link, reads the notice, types a name and selects "Join".
 The panel then follows them from page to page.
 
-![The panel of a participant who asked for help.](assets/screenshots/panel.png){fig-alt="Check-in panel with the name Bob, a request waiting for the trainer, and a sent message about an error." width="360"}
+![The panel of a participant who asked for help.](assets/screenshots/panel.png){fig-alt="Side panel of Check-in for Bob, with a help request that waits for the trainer, a sent message about an error, and the buttons Pause sharing and Leave." width="360"}
 
 On the trainer page:
 
@@ -53,8 +57,8 @@ On the trainer page:
 - "Seen" tells the participant that you saw the request. "Done" closes it.
 - A message stays new until you mark it as seen.
 - "quiet" marks a participant with no change for 15 minutes.
-- "Close joining" stops new participants. The other participants continue.
-- "Remove" deletes a participant and blocks their browser for this session.
+- "Remove", then "Yes, remove", deletes a participant and blocks their browser for this session.
+- "Session" opens a panel. In that panel, "Close joining" stops new participants. The other participants continue.
 
 The participants' progress arrives at most every 15 seconds.
 Requests for help and messages go at once.
@@ -74,7 +78,7 @@ Earlier messages do not come back.
 
 ## End the session
 
-Select "End session", then confirm.
+Select "Session", then "End session", then "Yes, end the session".
 The relay deletes all the data, and the trainer page deletes your keys.
 Then delete the saved trainer link.
 

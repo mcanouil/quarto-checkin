@@ -23,4 +23,4 @@ Without one, this page contacts no relay.
 This website has no public session.
 To try both sides, [deploy your own relay](deploy.qmd) and start a session on your own website.
 
-![The panel of a participant who asked for help.](assets/screenshots/panel.png){fig-alt="Check-in panel with the name Bob, a request waiting for the trainer, and a sent message about an error." width="360"}
+![The panel of a participant who asked for help.](assets/screenshots/panel.png){fig-alt="Side panel of Check-in for Bob, with a help request that waits for the trainer, a sent message about an error, and the buttons Pause sharing and Leave." width="360"}

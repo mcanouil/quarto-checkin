@@ -34,6 +34,8 @@ export async function checkControls(page: Page, scope: Locator, browserName: str
   const { violations } = await new AxeBuilder({ page }).include(".checkin-ui").analyze();
   expect.soft(violations.map(({ id, nodes }) => `${id}: ${nodes.map((node) => node.target).join(", ")}`)).toEqual([]);
 
+  // The marks of an earlier check on the same page.
+  await page.locator("[data-check]").evaluateAll((marked) => marked.forEach((element) => element.removeAttribute("data-check")));
   const controls = await scope.locator("button, input, textarea, select, summary").filter({ visible: true }).all();
   expect(controls.length).toBeGreaterThan(0);
   const names: string[] = [];
