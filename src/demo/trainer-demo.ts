@@ -30,7 +30,6 @@ window.fetch = async (input, init) => {
 /** The parts of a socket that the relay client uses. */
 class DemoSocket {
   readyState: number = WebSocket.CONNECTING;
-  onopen: (() => void) | null = null;
   onclose: (() => void) | null = null;
   onmessage: ((event: { data: string }) => void) | null = null;
   #stop: (() => void) | null = null;
@@ -39,14 +38,13 @@ class DemoSocket {
     setTimeout(() => {
       if (this.readyState !== WebSocket.CONNECTING) return;
       this.readyState = WebSocket.OPEN;
-      this.onopen?.();
+      this.#stop = relay.listen((message) => this.onmessage?.({ data: JSON.stringify(message) }));
     });
   }
 
-  /** The first message holds the token, and each later one is a ping. */
+  /** Each message is a ping. */
   send(): void {
-    if (this.#stop) this.onmessage?.({ data: "pong" });
-    else this.#stop = relay.listen((message) => this.onmessage?.({ data: JSON.stringify(message) }));
+    this.onmessage?.({ data: "pong" });
   }
 
   close(): void {
@@ -57,6 +55,6 @@ class DemoSocket {
 
 const sockets = requests.replace(/^http/, "ws");
 window.WebSocket = new Proxy(WebSocket, {
-  construct: (Real, [url, protocols]: [string | URL, string?]) =>
+  construct: (Real, [url, protocols]: [string | URL, (string | string[])?]) =>
     String(url).startsWith(sockets) ? new DemoSocket() : new Real(url, protocols),
 });

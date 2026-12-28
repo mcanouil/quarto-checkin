@@ -2,6 +2,9 @@
 
 export const PROTOCOL_VERSION = 1;
 
+/** The subprotocol that the relay selects. The trainer page offers it before its token. */
+export const LIVE_PROTOCOL = "checkin";
+
 export const LIMITS = {
   name: 60,
   message: 2000,
@@ -78,7 +81,7 @@ export interface StoredState {
   receivedAt: number;
 }
 
-/** What the trainer's socket receives. The first message to the relay is `{ "token": "..." }`. */
+/** What the trainer's socket receives. */
 export type LiveMessage =
   | { type: "ready"; now: number }
   | { type: "state"; state: StoredState }

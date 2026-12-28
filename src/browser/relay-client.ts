@@ -2,6 +2,7 @@
 import {
   type Envelope,
   type ErrorCode,
+  LIVE_PROTOCOL,
   type LiveMessage,
   PROTOCOL_VERSION,
   type RelayError,
@@ -120,16 +121,15 @@ export function relayClient(relay: string, timeout = TIMEOUT): RelayClient {
 
       try {
         // A page cannot set a header on a socket. http becomes ws, and https becomes wss.
-        socket = new WebSocket(`${relay.replace(/^http/, "ws")}/v1/sessions/${id}/live?version=${PROTOCOL_VERSION}`);
+        const address = `${relay.replace(/^http/, "ws")}/v1/sessions/${id}/live?version=${PROTOCOL_VERSION}`;
+        socket = new WebSocket(address, [LIVE_PROTOCOL, token]);
       } catch {
         // Told later, so that the caller has the function that stops the socket first.
         queueMicrotask(lost);
         return stop;
       }
-      const opened = socket;
-      opened.onopen = () => opened.send(JSON.stringify({ token }));
-      opened.onclose = lost;
-      opened.onmessage = ({ data }) => {
+      socket.onclose = lost;
+      socket.onmessage = ({ data }) => {
         if (stopped) return;
         alive = true;
         if (data === "pong") return;

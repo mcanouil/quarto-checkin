@@ -5,10 +5,11 @@ import {
   type Envelope,
   type ErrorCode,
   LIMITS,
+  LIVE_PROTOCOL,
   PROTOCOL_VERSION,
   type RelayError,
 } from "../../src/shared/protocol";
-import { attempt, type Env, type Result, type Session, TOKEN } from "./session";
+import { attempt, type Env, type Result, type Session, TOKEN, TOKEN_HASH } from "./session";
 import { Refusal, sameHash, unauthorised } from "./store";
 
 export { Session } from "./session";
@@ -68,6 +69,14 @@ function bearer(request: Request): string {
 function tokenHash(request: Request): Promise<string> {
   const token = bearer(request);
   if (!TOKEN.test(token)) throw unauthorised();
+  return hashToken(token);
+}
+
+/** Reads the token that a page offers as a subprotocol, because it cannot set a header on a socket. */
+function liveTokenHash(request: Request): Promise<string> {
+  const offered = (request.headers.get("sec-websocket-protocol") ?? "").split(",").map((value) => value.trim());
+  const [name, token = ""] = offered;
+  if (offered.length !== 2 || name !== LIVE_PROTOCOL || !TOKEN.test(token)) throw unauthorised();
   return hashToken(token);
 }
 
@@ -186,8 +195,9 @@ async function route(request: Request, env: Env): Promise<unknown> {
     if (request.headers.get("upgrade")?.toLowerCase() !== "websocket") {
       throw badRequest("This address answers to a WebSocket only.");
     }
-    valueOf(await target.info());
-    return target.fetch(request);
+    const headers = { upgrade: "websocket", [TOKEN_HASH]: await liveTokenHash(request) };
+    const response = await target.fetch(request.url, { headers });
+    return response.webSocket ? response : valueOf(await response.json<Result<never>>());
   }
 
   if (group === "participants" && matches(participantId, ID)) {
