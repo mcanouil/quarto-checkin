@@ -51,7 +51,7 @@ A nickname is still personal data if you can tell who uses it.
 - Cloudflare sees IP addresses, times, padded sizes, the number of participants and random IDs. It never sees display names or content.
 - Cloudflare also sees the address of the course website, without the page, and it logs the internal ID of the session outside the European Union.
 - A display name does not prove who the person is. Two people can type the same one, and a person with the join link can type the name of another person. The trainer page shows two people, each with a short tag.
-- Any script on the same web origin can use the keys. It can also copy the access tokens, and the owner secret that stays after a session, because the browser does not encrypt them. All websites under one `github.io` address or one custom domain share an origin.
+- Any script on the same web origin can use the keys. It can also copy the unencrypted access tokens and owner secret, and the owner secret remains after a session. All websites under one `github.io` address or one custom domain share an origin.
 - "End session" deletes the keys in the trainer's browser. If you never open the page again, an expired key stays there unused, and a saved trainer link stays where you saved it.
 - A participant's browser can open the data of that participant, and of nobody else.
 

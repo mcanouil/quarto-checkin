@@ -75,7 +75,7 @@ The browser hides the reason from the page, so examine this setting first.
 
 `ALLOWED_ORIGINS` is not access control, because it limits web pages only.
 A program outside a browser can send a request without an `Origin` header.
-The relay accepts such a request, and only the rules for the owner secret and the tokens apply.
+The relay accepts such a request and examines only the owner secret or the token.
 
 ## Update
 
