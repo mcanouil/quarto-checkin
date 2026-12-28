@@ -1,0 +1,11 @@
+/*-- scss:defaults --*/
+// The colours, corners and font family of the terminal preset of Atelier.
+// Atelier needs a newer Quarto than the one of CI, so the preset itself is only in the theme check.
+$body-bg: #101216;
+$body-color: #d8dee9;
+$primary: #3fa34d;
+$link-color: #6cb6ff;
+$border-radius: 0.5rem;
+$border-radius-sm: 0.375rem;
+$border-radius-lg: 0.75rem;
+$font-family-sans-serif: "JetBrains Mono", monospace;

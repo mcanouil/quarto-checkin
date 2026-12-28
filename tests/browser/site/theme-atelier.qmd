@@ -1,0 +1,10 @@
+---
+title: Theme of Atelier
+format:
+  html:
+    theme:
+      light: default
+      dark: [default, theme-atelier.scss]
+---
+
+Content.

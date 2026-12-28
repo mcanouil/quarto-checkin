@@ -29,7 +29,7 @@
   --checkin-line: color-mix(in srgb, var(--checkin-ink) 25%, transparent);
   --checkin-soft: color-mix(in srgb, var(--checkin-tint) 5%, var(--checkin-paper));
   --checkin-hover: color-mix(in srgb, var(--checkin-tint) 10%, var(--checkin-paper));
-  --checkin-press: color-mix(in srgb, var(--checkin-tint) 18%, var(--checkin-paper));
+  --checkin-press: color-mix(in srgb, var(--checkin-tint) 16%, var(--checkin-paper));
 
   /* `--checkin-corner` is measured on the buttons of the site. */
   --checkin-box: min(var(--checkin-corner, 0.375rem), 0.6rem);
@@ -55,6 +55,8 @@
   padding: 0;
   color: inherit;
   letter-spacing: normal;
+  /* quartz fades its headings, which makes them too weak. */
+  opacity: 1;
   text-transform: none;
 }
 

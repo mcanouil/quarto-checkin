@@ -5,6 +5,8 @@ export interface Contrast {
   text: number;
   /** Contrast of the border with the background around the element. 1 without a border. */
   border: number;
+  /** Contrast of the outline with the background around the element. 1 without an outline. */
+  outline: number;
   /** The background of the element, as a solid colour. */
   background: string;
 }
@@ -52,9 +54,11 @@ export const contrastOf = (target: Locator): Promise<Contrast> =>
     const style = getComputedStyle(element);
     const own = background(element);
     const hasBorder = style.borderTopStyle !== "none" && parseFloat(style.borderTopWidth) > 0;
+    const hasOutline = style.outlineStyle !== "none" && parseFloat(style.outlineWidth) > 0;
     return {
       text: contrast(parse(style.color), own),
       border: hasBorder ? contrast(parse(style.borderTopColor), background(element.parentElement)) : 1,
+      outline: hasOutline ? contrast(parse(style.outlineColor), background(element.parentElement)) : 1,
       background: `rgb(${own.slice(0, 3).map(Math.round).join(", ")})`,
     };
   });
