@@ -1,0 +1,37 @@
+---
+title: "Try the participant panel"
+subtitle: "A small course page with the extension turned on."
+description: "A demonstration page where participants can tick boxes and join a Checkin session."
+filters:
+  - checkin
+extensions:
+  checkin:
+    relay: https://checkin-relay.mcanouil.workers.dev
+    privacy:
+      controller: Mickaël Canouil
+      contact: https://mickael.canouil.fr
+      legal-basis: legitimate-interests
+      interests: Demonstrating the Checkin extension
+---
+
+This page works like a page of a course.
+Tick the boxes: they stay in your browser.
+
+::: {.checkin-list}
+
+- Read the [quick start](index.qmd#quick-start).
+- Open the [options](reference.qmd).
+- Read what stays your job in [Privacy and GDPR](privacy.qmd#what-stays-your-job).
+
+:::
+
+## Join a session
+
+The "Check-in" button shows only after you open a join link.
+Without one, this page contacts no relay.
+
+This website has no public session.
+To try both sides, [deploy your own relay](deploy.qmd) and start a session on your own website.
+If you have a join link for this page, open it now.
+
+![The panel of a participant who asked for help.](assets/screenshots/panel.png){fig-alt="Check-in panel with the name Bob, a request waiting for the trainer, and a sent message about an error." width="360"}

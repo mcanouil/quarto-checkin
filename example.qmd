@@ -24,21 +24,7 @@ extensions:
 
 :::
 
-## Options
+## Next steps
 
-The render checks the options under `extensions.checkin` and lists every problem at once.
-
-| Option | Value |
-| --- | --- |
-| `relay` | Address of the relay, with HTTPS, or `http://localhost`. Without it, nothing is added. |
-| `privacy.controller` | Who is responsible for the data. |
-| `privacy.contact` | Whom to ask about the data. |
-| `privacy.legal-basis` | `legitimate-interests`, `consent`, `contract` or `public-task`. |
-| `privacy.interests` | Needed with `legitimate-interests`. |
-| `privacy.dpo` | Data protection officer, optional. |
-| `privacy.policy-url` | Privacy policy, optional. |
-| `expires-after` | Hours that data is kept, from 1 to 168. The default is 72. |
-
-: {tbl-colwidths="[30,70]"}
-
-The relay is not released yet.
+To use this document, set `relay` to the address of your relay, and set the `privacy` options.
+The [documentation website](https://m.canouil.dev/quarto-checkin/) explains each step.

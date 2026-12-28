@@ -1,0 +1,102 @@
+---
+title: "Options"
+subtitle: "Every option of the checkin extension, and the two divs."
+description: "The options under extensions.checkin, the render checks, the check lists, the trainer page and the interface text."
+---
+
+## Configuration
+
+Set the options under `extensions.checkin`, in `_quarto.yml`, in `_metadata.yml`, or in a document.
+
+```yaml
+extensions:
+  checkin:
+    relay: https://checkin-relay.<account>.workers.dev
+    privacy:
+      controller: Example Training
+      contact: privacy@example.org
+      legal-basis: legitimate-interests
+      interests: Helping participants during the workshop
+      dpo: dpo@example.org
+      policy-url: https://example.org/privacy
+    expires-after: 72
+```
+
+| Option | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `relay` | string | No | | Address of the relay, with HTTPS. Without it, the extension adds nothing to the page. |
+| `privacy.controller` | string | With `relay` | | Name of the person or organisation responsible for the data. |
+| `privacy.contact` | string | With `relay` | | Address for questions about the data. |
+| `privacy.legal-basis` | string | With `relay` | | `legitimate-interests`, `consent`, `contract` or `public-task`. |
+| `privacy.interests` | string | With `legitimate-interests` | | Interests pursued. |
+| `privacy.dpo` | string | No | | Address of the data protection officer. |
+| `privacy.policy-url` | string | No | | Address of the privacy policy. |
+| `expires-after` | integer | No | `72` | Hours that the data of a session is kept, from 1 to 168. |
+
+: Checkin options. {.striped .hover tbl-colwidths="[20,10,15,8,47]"}
+
+## Validation
+
+The render stops and lists every problem in these cases:
+
+- `relay` is set, and `controller`, `contact` or `legal-basis` is missing or not valid.
+- `legal-basis` is `legitimate-interests`, and `interests` is missing.
+- `relay` does not use HTTPS. Only `http://localhost` can use HTTP.
+- `expires-after` is not a whole number from 1 to 168.
+- An `owner-secret` key is in `extensions.checkin`. No secret goes in YAML.
+
+Without `relay`, only the last case stops the render.
+
+## Check lists
+
+A list in a `.checkin-list` div gets a box for each item.
+
+```markdown
+::: {.checkin-list}
+
+- Install Quarto.
+- Render your first page.
+
+:::
+```
+
+The ticks stay in the browser of the participant.
+Items with the same text share one tick, also on different pages of a website.
+If you change the text of an item, its box is empty again.
+
+## Trainer page
+
+An empty `.checkin-trainer` div puts the trainer page on any page of the website.
+
+```markdown
+::: {.checkin-trainer}
+:::
+```
+
+The page can be public.
+Without the owner secret or a trainer link, it shows only the start form.
+A page with this div has no participant panel.
+A browser that joined as a participant continues to share while it shows this page.
+
+With `format: dashboard`, the page follows the dark theme only with `respect-user-color-scheme: true`:
+
+```yaml
+format:
+  dashboard:
+    respect-user-color-scheme: true
+```
+
+## Interface text
+
+The interface is in English, French, German and Spanish.
+The `lang` of the document selects the language, and English is the default.
+To change a text, give its key under `language`:
+
+```yaml
+language:
+  checkin-help: "Call the trainer"
+```
+
+The keys are in [`_language.yml`](https://github.com/mcanouil/quarto-checkin/blob/main/_extensions/checkin/_language.yml).
+Native speakers have not examined the French, German and Spanish texts.
+Read the notice in your language before you use it.

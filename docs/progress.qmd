@@ -1,0 +1,47 @@
+---
+title: "Progress interface"
+subtitle: "Where the progress on the trainer page comes from, and how to replace it."
+description: "The default progress provider of Checkin, and the JavaScript interface for your own provider."
+---
+
+## Without a provider
+
+On any Quarto website, Checkin reports two things:
+
+- One module, made of the pages that the participant opened from the sidebar. A website without a sidebar has no module.
+- The boxes ticked in the `.checkin-list` divs of the current page.
+
+## With your own provider
+
+A course with its own progress model can give it to Checkin.
+A provider has two functions:
+
+```js
+window.quartoCheckin.provide({
+  read: () => ({
+    modules: [{ title: "Data import", opened: 2, total: 5 }],
+    boxes: { ticked: 1, total: 4 },
+  }),
+  subscribe: (changed) => {
+    // Call changed() after each change of the progress.
+  },
+});
+```
+
+| Function | Returns or takes |
+| --- | --- |
+| `read()` | The progress: `modules`, each with `title`, `opened` and `total`, and `boxes`, with `ticked` and `total`. |
+| `subscribe(changed)` | A function that the provider calls after each change. |
+
+: Provider functions. {.striped .hover tbl-colwidths="[25,75]"}
+
+The last provider that you give replaces the earlier ones.
+
+If your script can run before `checkin.js`, create the object first:
+
+```js
+window.quartoCheckin ??= { provide(provider) { this.provider = provider; } };
+window.quartoCheckin.provide(myProvider);
+```
+
+`window.quartoCheckin.read()` returns the progress of the current provider.
