@@ -483,21 +483,38 @@ for (const path of PAGES) {
   test(`100 people stay usable on ${path}, without violations in light and dark`, async ({ page }, info) => {
     test.slow();
     const session = await newLinkedSession();
+    const sends: Awaited<ReturnType<typeof session.add>>[] = [];
     for (let index = 0; index < 100; index += 10) {
       await Promise.all(
-        Array.from({ length: 10 }, (_, offset) =>
-          session.add({
+        Array.from({ length: 10 }, async (_, offset) => {
+          sends[index + offset] = await session.add({
             name: `Person number ${index + offset}`,
             place: place("A page with a fairly long title", "Exercise 3"),
             progress: progress((index + offset) % 3, offset % 5),
             help: offset === 0 && index < 30 ? help(index) : null,
             messages: offset === 1 && index < 30 ? [message("a".repeat(200))] : [],
-          }),
-        ),
+          });
+        }),
       );
     }
     await page.goto(session.trainerLink(path));
     await expect(rows(page)).toHaveCount(100);
+    // An update then arrives while the list is full.
+    await expect(page.getByText("Live", { exact: true })).toBeVisible();
+    await expect(requests(page)).toHaveCount(3);
+    await page.getByLabel("Sort by").selectOption({ label: "last change" });
+    const remove = rows(page).filter({ hasText: "Person number 42" }).getByRole("button", { name: "Remove" });
+    await remove.focus();
+    await remove.evaluate((element) => element.scrollIntoView({ block: "center" }));
+    const top = () => remove.evaluate((element) => element.getBoundingClientRect().top);
+    const before = await top();
+    // This one moves to the top of the list, and a request appears above the list.
+    await sends[55]!({ help: help(1) });
+    await expect(requests(page)).toHaveCount(4);
+    await expect(names(page).first()).toHaveText("Person number 55");
+    await expect(rows(page)).toHaveCount(100);
+    await expect(remove).toBeFocused();
+    expect(Math.abs((await top()) - before)).toBeLessThan(2);
     for (const [width, height] of [[1280, 800], [390, 844]] as const) {
       await page.setViewportSize({ width, height });
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
