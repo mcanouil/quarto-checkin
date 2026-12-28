@@ -1,0 +1,31 @@
+---
+title: Hidden headings
+---
+
+## Reached
+
+::: {.panel-tabset}
+
+### First tab
+
+Some text.
+
+### Second tab
+
+#### In a hidden tab
+
+:::
+
+::: {.callout-note collapse="true" title="Folded"}
+
+#### In a folded callout
+
+:::
+
+```{=html}
+<details><summary>More</summary><h4>In closed details</h4></details>
+<h4 style="visibility: hidden">Not visible</h4>
+<div id="filler" style="height: 200vh"></div>
+```
+
+## Further down

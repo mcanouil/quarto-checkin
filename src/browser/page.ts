@@ -12,10 +12,17 @@ export interface Page {
   onVisibility(listener: () => void): void;
 }
 
-/** The last heading that has reached the upper third of the window. */
+/** A heading that nobody can read, for example in a hidden tab, is not one that the person reached. */
+function isShown(element: Element): boolean {
+  // Safari before 17.4 has no checkVisibility.
+  if (typeof element.checkVisibility !== "function") return element.getClientRects().length > 0;
+  return element.checkVisibility({ visibilityProperty: true });
+}
+
+/** The last shown heading that has reached the upper third of the window. */
 function currentHeading(): string | null {
   const reached = [...document.querySelectorAll(HEADINGS)].filter(
-    (heading) => heading.getBoundingClientRect().top <= innerHeight / 3,
+    (heading) => isShown(heading) && heading.getBoundingClientRect().top <= innerHeight / 3,
   );
   return reached.at(-1)?.textContent?.trim() || null;
 }
