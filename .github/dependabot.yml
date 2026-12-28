@@ -18,3 +18,20 @@ updates:
       github-actions:
         patterns:
           - "*"
+  - package-ecosystem: "npm"
+    # The lock file at the root covers the `relay` workspace too.
+    directory: "/"
+    schedule:
+      interval: "cron"
+      cronjob: "00 12 1 * *"
+    cooldown:
+      default-days: 7
+    labels:
+      - "Type: Dependencies :arrow_up:"
+    groups:
+      npm:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
