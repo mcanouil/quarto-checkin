@@ -201,7 +201,13 @@ test("What your trainer sees tells the content in words", async ({ page }) => {
     await expect(message).toContainText(title);
   }
 
+  const [row] = await session.rows();
+  await expect(fact(page, "Last change")).toHaveText(/^\d+ \w+ at \d\d:\d\d$/);
+  await expect(fact(page, "“quiet” mark")).toHaveText(/^Shown from \d+ \w+ at \d\d:\d\d, if nothing changes\.$/);
+  await expect(fact(page, "Short code")).toContainText(`A short code that starts with ${row!.participantId.slice(0, 2)},`);
+
   await click(page, "Pause sharing");
+  await expect(fact(page, "“quiet” mark")).toHaveText("Not while sharing is paused.");
   for (const name of ["Page", "Boxes", "Modules"]) await expect(fact(page, name)).toHaveText("Not shared");
   await expect(fact(page, "Request for help")).toContainText(title);
   await expect(facts(page).locator("dd", { hasText: "It fails" })).toContainText(title);
@@ -279,6 +285,29 @@ test("Leave asks once, then the relay has no row", async ({ page }) => {
   await expect(panel(page)).toBeHidden();
   await expect(launcher(page)).toBeHidden();
   expect(await session.rows()).toEqual([]);
+});
+
+test("a participant that was stored without the time of the last state shows no time", async ({ page }) => {
+  await join(page);
+  await page.evaluate(async () => {
+    const done = <T>(request: IDBRequest<T>) =>
+      new Promise<T>((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+    const [{ name }] = (await indexedDB.databases()) as [IDBDatabaseInfo];
+    const database = await done(indexedDB.open(name!));
+    const records = () => database.transaction("records", "readwrite").objectStore("records");
+    const { deliveredAt, ...stored } = await done(records().get("participant"));
+    await done(records().put(stored, "participant"));
+    database.close();
+  });
+  await page.reload();
+  await launcher(page).click();
+  await openArea(page, "What your trainer sees");
+  await expect(fact(page, "Name")).toHaveText("Ada");
+  await expect(facts(page)).not.toContainText("Last change");
+  await expect(facts(page)).not.toContainText("“quiet” mark");
 });
 
 test("paused, offline and over each have their own text", async ({ context, page }) => {
@@ -395,6 +424,18 @@ const refuse = (context: BrowserContext, status: number, code: string) =>
       body: JSON.stringify({ relay: "checkin", code, message: "Refused." }),
     }),
   );
+
+test("a relay that does not answer or refuses is told in the words of the page", async ({ context, page }) => {
+  await open(page);
+  await context.route(`${RELAY}/**`, (route) => route.abort());
+  await field(page, "Name").fill("Ada");
+  await click(page, "Join");
+  await expect(panel(page).getByRole("alert")).toHaveText("The relay did not answer. Check your connection, then try again.");
+  await context.unroute(`${RELAY}/**`);
+  await refuse(context, 409, "full");
+  await click(page, "Join");
+  await expect(panel(page).getByRole("alert")).toHaveText("The session cannot take more participants. Tell your trainer.");
+});
 
 async function expectAccessible(page: Page) {
   expect((await new AxeBuilder({ page }).include(".checkin-ui").analyze()).violations).toEqual([]);

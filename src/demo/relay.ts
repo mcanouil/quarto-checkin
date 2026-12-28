@@ -98,7 +98,7 @@ export class DemoRelay {
   }
 
   async #create(token: string | null, body: { publicKey: string; expiresAfter: number }) {
-    if (token !== KEY) throw new Refusal("unauthorised", 401, `Type "${KEY}" as the owner secret of this simulation.`);
+    if (token !== KEY) throw new Refusal("bad-request", 400, `Type "${KEY}" as the owner secret of this simulation.`);
     const { publicKey, expiresAfter } = body;
     const now = Date.now();
     const session: Session = {

@@ -84,6 +84,8 @@ describe("before joining", () => {
       expiresAt: relay.expiresAt,
       region: "eu",
       joining: true,
+      lastChange: 0,
+      tag: "",
     });
   });
 
@@ -118,6 +120,34 @@ describe("before joining", () => {
 });
 
 describe("joining", () => {
+  test("the view has the tag of the person, and the time of the last state that the relay took", async () => {
+    const participant = await joined();
+    const [id] = [...relay.rows.keys()];
+    const taken = clock.now();
+    expect(participant.view).toMatchObject({ tag: id!.slice(0, 2), lastChange: taken });
+    relay.failures.set("*", "offline");
+    await clock.advance(HOUR);
+    await participant.askHelp();
+    await settle();
+    expect(participant.view).toMatchObject({ status: "offline", lastChange: taken });
+    relay.failures.clear();
+    await clock.advance(60 * SECOND);
+    expect(participant.view.lastChange).toBeGreaterThan(taken);
+  });
+
+  test("a participant that was stored without the time of the last state has no time until the next one", async () => {
+    await joined();
+    for (const [key, record] of browser.records) {
+      const { deliveredAt, ...stored } = record as { deliveredAt: number };
+      browser.records.set(key, stored);
+    }
+    const participant = await open();
+    expect(participant.view.lastChange).toBe(0);
+    await participant.askHelp();
+    await settle();
+    expect(participant.view.lastChange).toBe(clock.now());
+  });
+
   test("sends the name, the place and the progress", async () => {
     const participant = await joined();
     expect(participant.view).toMatchObject({ status: "sharing", name: "Ada" });
@@ -612,6 +642,8 @@ describe("the end", () => {
       expiresAt: null,
       region: null,
       joining: false,
+      lastChange: 0,
+      tag: "",
     });
     expect(kept()).toEqual([{ phase: status }]);
     relay.calls.length = 0;
