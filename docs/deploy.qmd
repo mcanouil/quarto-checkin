@@ -1,0 +1,108 @@
+---
+title: "Deploy the relay"
+subtitle: "Put the relay on your own Cloudflare account."
+description: "Deploy, check, update and remove the Checkin relay on Cloudflare Workers."
+---
+
+The relay is one Cloudflare Worker with one Durable Object (a small server with its own database) for each session.
+It cannot read a name, a page title, a message or a key.
+One deployment serves all your workshops.
+
+You need Node.js 22.12 or later, Git, and a Cloudflare account.
+The free plan is sufficient.
+
+## Deploy
+
+1. Get the source and install the dependencies:
+
+   ```{.bash filename="Terminal"}
+   git clone https://github.com/mcanouil/quarto-checkin
+   cd quarto-checkin
+   npm ci
+   ```
+
+2. Sign in to Cloudflare:
+
+   ```{.bash filename="Terminal"}
+   npx cf auth login
+   ```
+
+3. Write the owner secret to a file outside the repository:
+
+   ```{.bash filename="Terminal"}
+   (umask 077 && echo "OWNER_SECRET=$(openssl rand -hex 32)" > ~/checkin-relay.env)
+   ```
+
+4. Deploy the relay, with the address of your course website:
+
+   ```{.bash filename="Terminal"}
+   ALLOWED_ORIGINS=https://example.github.io npm run relay:deploy -- --secrets-file ~/checkin-relay.env
+   ```
+
+5. Copy the `workers.dev` address that the command prints.
+6. Check the relay:
+
+   ```{.bash filename="Terminal"}
+   set -a && . ~/checkin-relay.env && set +a
+   npm run relay:check -- https://checkin-relay.<account>.workers.dev
+   ```
+
+Each line of the check starts with `ok`.
+A new address can take a minute to answer.
+If the check fails at `reach the relay`, wait, then run the check again.
+
+Keep the owner secret.
+The trainer page asks for it to start a session.
+
+Make sure that the data processing addendum of Cloudflare applies to your account.
+Cloudflare is your processor under that addendum.
+
+## Settings
+
+| Setting | Value | Default |
+| --- | --- | --- |
+| `OWNER_SECRET` | A secret of 24 characters or more. Only its holder can start a session. | None. The relay refuses to start a session. |
+| `ALLOWED_ORIGINS` | The origins of your course websites, with a comma or a space between them. An origin is the scheme, host and port, for example `https://example.github.io`. | None. No website can use the relay. |
+| `REGION` | `eu` stores the data in the European Union. `none` lets Cloudflare select the place. | `eu` |
+
+: Relay settings. {.striped .hover tbl-colwidths="[22,56,22]"}
+
+The `eu` setting applies to stored data.
+A request can pass through a Cloudflare location outside the European Union.
+
+If `ALLOWED_ORIGINS` does not include your website, the panel says that the session cannot be reached.
+The browser hides the reason from the page, so examine this setting first.
+
+## Update
+
+Update your copy of the repository, then deploy again:
+
+```{.bash filename="Terminal"}
+git pull
+npm ci
+ALLOWED_ORIGINS=https://example.github.io npm run relay:deploy
+```
+
+::: {.callout-important}
+A deployment does not keep the earlier values of `ALLOWED_ORIGINS` and `REGION`.
+Give each value again.
+If you change `REGION`, the relay loses access to the sessions that exist.
+:::
+
+The deployment keeps the owner secret.
+To change it, add `--secrets-file` with the new file.
+
+## Remove
+
+::: {.callout-caution}
+This command deletes the relay and the data of all sessions.
+You cannot undo it.
+:::
+
+```{.bash filename="Terminal"}
+npx cf workers delete checkin-relay
+```
+
+## More
+
+The [relay README](https://github.com/mcanouil/quarto-checkin/blob/main/relay/README.md) explains how to run the relay on your computer, and documents the message format.

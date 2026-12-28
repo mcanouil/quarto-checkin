@@ -1,0 +1,17 @@
+---
+title: ok-localhost
+format: html
+filters:
+  - checkin
+extensions:
+  checkin:
+    relay: http://localhost:8787
+    privacy:
+      controller: Example Training
+      contact: privacy@example.org
+      legal-basis: consent
+---
+
+## Section
+
+Content.

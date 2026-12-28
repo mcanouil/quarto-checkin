@@ -1,0 +1,12 @@
+---
+title: Off
+extensions:
+  checkin:
+    relay: ""
+---
+
+::: {.checkin-list}
+
+- A plain item
+
+:::

@@ -1,0 +1,207 @@
+/*-- scss:defaults --*/
+
+// This file is listed second, so Quarto evaluates it after `brand` and before
+// `html/chrome.scss`. A brand value or a project value therefore wins over any
+// `!default` value set here. Set the preset in `_brand.yml`:
+//
+//   defaults:
+//     bootstrap:
+//       defaults:
+//         atelier-preset: terminal
+//
+//   default   The Atelier look.
+//   quarto    A look close to the Quarto website.
+//   terminal  A dark, monospace look.
+$atelier-preset: default !default;
+
+@if not index((default, quarto, terminal), $atelier-preset) {
+  @error "atelier-preset must be default, quarto, or terminal, but was #{$atelier-preset}.";
+}
+
+// The terminal preset draws a prompt and a cursor. Set this to false to turn
+// that decoration off. It has no effect on the other presets.
+$atelier-terminal-decoration: true !default;
+
+@if $atelier-terminal-decoration != true and $atelier-terminal-decoration != false {
+  @error "atelier-terminal-decoration must be true or false, but was #{$atelier-terminal-decoration}.";
+}
+
+// A preset assigns these inside an `@if`, which cannot declare a new global.
+// Each is declared here as `null`. A `null` value counts as unset for
+// `!default`, so a brand or Bootstrap value still wins, and a later check
+// must test for `null` instead of for existence.
+//
+// Quarto tests if `$body-bg`, `$body-color`, and `$primary` exist. A `null`
+// value then breaks a site with no preset, so these three are not declared
+// here. A preset sets them with `!global`.
+// Upstream: https://github.com/quarto-dev/quarto-cli/issues/15304
+// Remove when: the minimum Quarto version includes the fix.
+$blue: null !default;
+$green: null !default;
+$red: null !default;
+$orange: null !default;
+$yellow: null !default;
+$border-radius: null !default;
+$font-size-base: null !default;
+$font-family-sans-serif: null !default;
+$font-family-monospace: null !default;
+$headings-font-family: null !default;
+$pre-color: null !default;
+$atelier-chrome-bg: null !default;
+$atelier-chrome-fg: null !default;
+$atelier-chrome: null !default;
+$atelier-chrome-dark-accent: null !default;
+$atelier-chrome-accent-soft-alpha: null !default;
+$atelier-text-muted: null !default;
+$atelier-code-ink: null !default;
+$link-color: null !default;
+$atelier-terminal-bg: null !default;
+$atelier-terminal-prompt: null !default;
+
+// A brand base font sets `$font-family-base`, and Bootstrap headings take the
+// body font when `$headings-font-family` is `null`.
+$_atelier-brand-base-font: atelier-meta.variable-exists(font-family-base) and $font-family-base != null;
+
+// A brand primary colour, set before a preset sets `$primary`, also gives the
+// link colour and the chrome accent, as in `palette.lua`.
+$_atelier-brand-primary: atelier-meta.variable-exists(primary) and $primary != null;
+
+@if $atelier-preset == default {
+  $font-family-sans-serif: "Atkinson Hyperlegible Next", sans-serif !default;
+  @if not $_atelier-brand-base-font {
+    $headings-font-family: "Atkinson Hyperlegible Next", sans-serif !default;
+  }
+  $font-family-monospace: "Atkinson Hyperlegible Mono", monospace !default;
+}
+
+// The colours of `quarto` and `terminal` are the values of
+// `common/presets/<name>.yml`, which `palette.lua` reads. Sass cannot read
+// those files, and Bootstrap bakes these colours in at compile time, so this
+// file repeats them for the compile-time colours; `palette.KIT_NAMES` tokens
+// take the `--kit-*` tokens at run time. A unit test compares the two.
+@if $atelier-preset == quarto {
+  @if $_atelier-brand-primary {
+    $link-color: $primary !default;
+    $atelier-chrome-dark-accent: $primary !default;
+  }
+  @if $atelier-scheme == dark {
+    $body-bg: #0f1b2a !default !global;
+    $body-color: #dbe6f0 !default !global;
+    $primary: #47709a !default !global;
+    $link-color: #74aadb !default;
+    @if not atelier-meta.variable-exists(secondary) {
+      $atelier-text-muted: #9fb0c2 !default;
+    }
+    $atelier-chrome-bg: #365f84 !default;
+    $atelier-chrome-fg: #ffffff !default;
+    @if not atelier-meta.variable-exists("brand-blue") {
+      $blue: #66aaff !default;
+    }
+    @if not atelier-meta.variable-exists("brand-green") {
+      $green: #66cc99 !default;
+    }
+    @if not atelier-meta.variable-exists("brand-yellow") {
+      $yellow: #ffaa44 !default;
+    }
+    @if not atelier-meta.variable-exists("brand-red") {
+      $red: #ff6666 !default;
+    }
+    @if not atelier-meta.variable-exists("brand-orange") {
+      $orange: #ddcc66 !default;
+    }
+  } @else {
+    $body-bg: #eef4fa !default !global;
+    $body-color: #1f2a36 !default !global;
+    $primary: #47709a !default !global;
+    $link-color: #406993 !default;
+    @if not atelier-meta.variable-exists(secondary) {
+      $atelier-text-muted: #55626f !default;
+    }
+    $atelier-chrome-bg: #365f84 !default;
+    $atelier-chrome-fg: #ffffff !default;
+    @if not atelier-meta.variable-exists("brand-blue") {
+      $blue: #0066cc !default;
+    }
+    @if not atelier-meta.variable-exists("brand-green") {
+      $green: #009955 !default;
+    }
+    @if not atelier-meta.variable-exists("brand-yellow") {
+      $yellow: #cc6600 !default;
+    }
+    @if not atelier-meta.variable-exists("brand-red") {
+      $red: #cc0000 !default;
+    }
+    @if not atelier-meta.variable-exists("brand-orange") {
+      $orange: #a58300 !default;
+    }
+  }
+  $atelier-code-ink: $body-color !default;
+  $atelier-chrome: dark !default;
+  $atelier-chrome-dark-accent: #cfe3f5 !default;
+  $atelier-chrome-accent-soft-alpha: 0.12 !default;
+
+  $font-family-sans-serif: "Atkinson Hyperlegible Next", sans-serif !default;
+  @if not $_atelier-brand-base-font {
+    $headings-font-family: "Fraunces 72pt SuperSoft", serif !default;
+  }
+  $font-family-monospace: "Atkinson Hyperlegible Mono", monospace !default;
+}
+
+@if $atelier-preset == terminal {
+  @if $_atelier-brand-primary {
+    $link-color: $primary !default;
+    $atelier-chrome-dark-accent: $primary !default;
+  }
+  $_terminal-font: "JetBrains Mono", monospace;
+
+  $body-bg: #101216 !default !global;
+  $body-color: #d8dee9 !default !global;
+  $primary: #3fa34d !default !global;
+  $link-color: #6cb6ff !default;
+  @if not atelier-meta.variable-exists(secondary) {
+    $atelier-text-muted: #a3acb9 !default;
+  }
+  $atelier-code-ink: $body-color !default;
+  $atelier-chrome-bg: #101216 !default;
+  $atelier-chrome-fg: #ffffff !default;
+  $atelier-chrome: dark !default;
+  $atelier-chrome-dark-accent: #7ee08a !default;
+  $atelier-terminal-bg: #16191e !default;
+  $atelier-terminal-prompt: #7ee08a !default;
+
+  @if not atelier-meta.variable-exists("brand-blue") {
+    $blue: #66aaff !default;
+  }
+  @if not atelier-meta.variable-exists("brand-green") {
+    $green: #66cc99 !default;
+  }
+  @if not atelier-meta.variable-exists("brand-yellow") {
+    $yellow: #ffaa44 !default;
+  }
+  @if not atelier-meta.variable-exists("brand-red") {
+    $red: #ff6666 !default;
+  }
+  @if not atelier-meta.variable-exists("brand-orange") {
+    $orange: #ddcc66 !default;
+  }
+
+  $border-radius: 0 !default;
+  $font-size-base: 0.95rem !default;
+  $font-family-monospace: $_terminal-font !default;
+  $font-family-sans-serif: $_terminal-font !default;
+  @if not $_atelier-brand-base-font {
+    $headings-font-family: $_terminal-font !default;
+  }
+
+  // Quarto does not show a Sass `@warn` in the render log, so a reader does
+  // not see this warning yet. When the fix lands, remove only this note.
+  // Upstream: https://github.com/quarto-dev/quarto-cli/issues/15307
+  // Remove when: the minimum Quarto version includes the fix.
+  @if $atelier-scheme == light and tone($body-bg) == "light" {
+    @warn "The terminal preset is dark; brand light values are ignored.";
+  }
+}
+
+@if $atelier-preset != default {
+  $pre-color: $body-color !default;
+}

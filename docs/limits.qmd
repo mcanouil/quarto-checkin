@@ -1,0 +1,55 @@
+---
+title: "Limits and questions"
+subtitle: "What Checkin does not do, its numbers, and common problems."
+description: "Limits of a Checkin session, what the extension does not do, and answers to common problems."
+---
+
+## Limits
+
+| Item | Limit |
+| --- | --- |
+| Participants in a session | 100 |
+| Length of a session | 1 to 168 hours, 72 by default |
+| Name | 60 characters |
+| Message | 2,000 characters, and 20 messages at a time for each participant |
+| All the data of one participant | 64 KiB. The panel asks them to delete a message. |
+| Sends for each participant | 30 a minute |
+
+: Limits of a session. {.striped .hover tbl-colwidths="[40,60]"}
+
+## Not included
+
+- A space that all participants can read.
+- Conversations. You answer in person or through your usual channel.
+- Attendance records, marks, certificates, statistics across sessions, or an export.
+- Slides, PDF and other formats.
+- A hosted service. Each trainer deploys their own relay.
+
+## Questions
+
+### The panel says that the session cannot be reached
+
+Open `/v1/info` of your relay on the same network.
+If it does not show, the network blocks the relay: see [Run a workshop](workshop.qmd#before-the-workshop).
+If it shows, make sure that `ALLOWED_ORIGINS` includes the origin of your website.
+
+### A participant cannot join in a private window
+
+Some private windows do not let a website store data.
+The panel says so.
+The participant must use a normal window.
+
+### A participant has no button
+
+The button shows only after the participant opens a join link.
+Send the link again.
+
+### The trainer page says "Not live"
+
+The live connection failed.
+The page asks for new data every 10 seconds, and it is otherwise the same.
+
+### A link gives a session that is over
+
+A session ends when you end it or when it expires.
+Start a new session and share the new join link.

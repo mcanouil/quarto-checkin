@@ -7,3 +7,15 @@ _site/
 .DS_Store
 
 # The documentation website keeps its own .gitignore for the files it generates.
+node_modules/
+test-results/
+playwright-report/
+.cloudflare/
+.wrangler/
+.env
+.env.*
+!.env.example
+.dev.vars
+
+# A load run keeps its session here.
+.load-session.json

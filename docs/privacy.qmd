@@ -1,0 +1,100 @@
+---
+title: "Privacy and GDPR"
+subtitle: "What is sent, who can read it, when it is deleted, and what stays your job."
+description: "Data, encryption limits, retention, participant rights and the controller checklist for Checkin."
+---
+
+::: {.callout-important}
+This page is not legal advice.
+The notice in the panel is not legal advice either.
+Ask your data protection officer or a lawyer before you use Checkin with real participants.
+:::
+
+Software cannot comply with the GDPR by itself: the controller does.
+Encrypted data and random IDs are still personal data, because the trainer can read them.
+
+## Who is responsible
+
+The controller is you, or your organisation.
+If your client decides why and how the data is used, the client is the controller, and you are a processor.
+You then need a contract with the client that covers this.
+
+Cloudflare is a processor under its data processing addendum.
+The author of the extension receives nothing.
+
+## What is sent
+
+Nothing is sent before a participant selects "Join", and no message without "Send".
+Opening a join link asks the relay for the public key of the session, the expiry and the region.
+So the relay receives an IP address and the session ID.
+A visitor without a join link contacts nothing.
+
+After "Join", the participant's browser sends:
+
+- the name;
+- the title, path and heading of the current page;
+- for each module, the title, the pages opened and the total, and the boxes ticked on the current page;
+- the requests for help, with their time and place;
+- the messages that the participant did not delete, with their time and place.
+
+The browser encrypts all of this with AES-256-GCM, with a key that only that participant and the trainer can make.
+
+## What encryption does not cover
+
+- Cloudflare sees IP addresses, times, padded sizes, the number of participants and random IDs. It never sees names or content.
+- Cloudflare also sees the address of the course website, without the page, and it logs the internal ID of the session outside the European Union.
+- Two people can type the same name. A person with the join link can type the name of another person. The trainer page shows two people, each with a short tag.
+- Any script on the same web origin can use the keys. All websites under one `github.io` address or one custom domain share an origin.
+- "End session" deletes the keys in the trainer's browser. If you never open the page again, an expired key stays there unused, and a saved trainer link stays where you saved it.
+- A participant's browser can open the data of that participant, and of nobody else.
+
+## End and expiry
+
+- "End session" deletes everything on the relay, then the trainer's keys. If the relay does not answer, nothing is deleted yet, and the page keeps the keys for a new try.
+- A session expires 72 hours after its start unless you set another time, from 1 to 168 hours. You cannot extend it.
+- At the expiry, the relay deletes the data.
+- A participant's browser that finds the session ended or expired deletes its keys, name and messages. The course progress stays, because it belongs to the course.
+- If a participant never opens the website again, their name, messages and keys stay in their own browser.
+- "Leave" deletes the participant's data on the relay and in their browser.
+- Cloudflare may be able to restore deleted storage for up to 30 days. After the trainer's key is gone, that copy can be read only with a participant's own browser or a saved trainer link. So a trainer who keeps the link and restores the storage can read it, also a deleted message.
+
+## Participant rights
+
+| Right | How |
+| --- | --- |
+| Access and portability | "My data" shows what the browser sends, and downloads it as JSON. |
+| Correction | The participant changes their name, or deletes a message. |
+| Erasure, objection, withdrawal of consent | "Leave". |
+| Restriction | "Pause sharing" stops the place and progress. Help and messages still work. |
+| A participant without their browser | They ask the trainer, who selects "Remove". |
+
+: Rights and how to use them. {.striped .hover tbl-colwidths="[35,65]"}
+
+## What stays your job
+
+- [ ] Write the entry in your record of processing activities.
+- [ ] Choose the legal basis. For legitimate interests, do the balancing test.
+- [ ] Examine whether you need a data protection impact assessment.
+- [ ] Make sure that the Cloudflare addendum applies, and sign a contract with the client if you have one.
+- [ ] Plan for a leak: end the session, then decide whether you must report it within 72 hours.
+- [ ] Take extra care with employees and minors. Never give individual progress to an employer unless the notice says so.
+- [ ] Do not add an analytics or tracking script to the course website without its own notice.
+
+## Text for the record of processing
+
+Adapt this text.
+Replace each part between angle brackets.
+
+| Field | Text |
+| --- | --- |
+| Controller | \<name, address, contact, data protection officer\> |
+| Purpose | Helping participants during a workshop: showing the trainer where each person is and who needs help. |
+| Legal basis | \<basis, and the interests pursued if it is legitimate interests\> |
+| Data subjects | Workshop participants. |
+| Data | Name, current page, course progress, requests for help, messages, IP address and random IDs. |
+| Recipients | The trainer. Cloudflare, Inc., as processor, for encrypted data. |
+| Transfers | United States: EU-U.S. Data Privacy Framework and the standard contractual clauses of the Cloudflare addendum. |
+| Retention | Until the end of the session, at most \<hours\> hours. Deleted storage may be restorable for 30 days. |
+| Security | End-to-end encryption (ECDH P-256, AES-256-GCM), HTTPS, no request logs on the relay, storage in \<region\>. |
+
+: Record entry to adapt. {.striped .hover tbl-colwidths="[20,80]"}

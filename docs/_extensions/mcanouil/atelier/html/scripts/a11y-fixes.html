@@ -1,0 +1,194 @@
+<script id="a11y-fixes" type="text/javascript">
+	/**
+	 * @license MIT
+	 * @copyright 2026 Mickaël Canouil
+	 * @author Mickaël Canouil
+	 */
+	document.addEventListener("DOMContentLoaded", () => {
+		const options = window.atelierOptions || {};
+		const labels = options.labels || {};
+
+		// Logo link: Quarto emits <a class="navbar-brand"> with an inner <img alt>,
+		// but the accessible name is lost when the image is styled away.
+		// The sidebar logo link has only its images, and a sidebar logo that
+		// comes from the brand has `alt=""` on both, so the link has no name.
+		// Related upstream: https://github.com/quarto-dev/quarto-cli/issues/14660
+		// Upstream: https://github.com/quarto-dev/quarto-cli/issues/15165
+		// Remove when: the minimum Quarto version includes the fix.
+		// Not SCSS: the accessible name is an attribute, which CSS cannot set.
+		const siteName = (
+			document.querySelector(".navbar-title")?.textContent ||
+			options.title ||
+			document.title ||
+			labels["navigation-site-label"] ||
+			""
+		).trim();
+		const logoName = (labels["logo-link"] || "").replace("{site}", siteName);
+		document
+			.querySelectorAll(
+				"a.navbar-brand:not([aria-label]), a.navbar-brand-logo:not([aria-label]), a.sidebar-logo-link:not([aria-label])",
+			)
+			.forEach((a) => {
+				if (logoName) a.setAttribute("aria-label", logoName);
+			});
+
+		// Logo images: with a light and a dark image, Quarto writes `alt=""` on
+		// both and drops `logo-alt`. Each image gets the alt text of the logo.
+		// Upstream: https://github.com/quarto-dev/quarto-cli/issues/15165
+		// Remove when: the minimum Quarto version includes the fix.
+		// A site can have a navbar logo and a logo for each sidebar, so each image
+		// takes the alt text of the logo whose path its `src` ends with, at a
+		// folder boundary.
+		const bare = (path) => path.replace(/^(\.{1,2}\/|\/)+/, "");
+		const logos = options.logos || [];
+		document.querySelectorAll('img.navbar-logo[alt=""], img.sidebar-logo[alt=""]').forEach((img) => {
+			const src = bare(img.getAttribute("src") || "");
+			const matches = (path) => src === bare(path) || src.endsWith("/" + bare(path));
+			const logo = logos.find((entry) => [entry.light, entry.dark].some(matches));
+			if (logo) img.setAttribute("alt", logo.alt);
+		});
+
+		// Search input: Quarto labels the field through aria-labelledby, which
+		// names it "Submit" (textbox) or nothing (overlay), and that label wins
+		// over an aria-label on the input. Name the referenced label with Quarto's
+		// own localised search label, and again when a search host or the overlay
+		// renders a new one.
+		// Upstream: https://github.com/quarto-dev/quarto-cli/issues/15062
+		// Remove when: the minimum Quarto version includes the fix.
+		// Not SCSS: the name sits on a label and on host-rendered inputs, which CSS cannot name.
+		const searchName = labels["search-label"];
+		const setSearchName = (element) => {
+			if (searchName && element.getAttribute("aria-label") !== searchName) {
+				element.setAttribute("aria-label", searchName);
+			}
+		};
+		const nameSearchInputs = () => {
+			document.querySelectorAll(".aa-Input").forEach((input) => {
+				const labelId = (input.getAttribute("aria-labelledby") || "").trim().split(/\s+/)[0];
+				setSearchName((labelId && document.getElementById(labelId)) || input);
+			});
+			// The overlay trigger carries autocomplete's English "Search" title.
+			document.querySelectorAll(".aa-DetachedSearchButton").forEach(setSearchName);
+		};
+		nameSearchInputs();
+		// The overlay renders its input again on each key, so watch the open
+		// overlay too.
+		const searchObserver = new MutationObserver(() => {
+			nameSearchInputs();
+			const overlay = document.querySelector(".aa-DetachedOverlay");
+			if (overlay) searchObserver.observe(overlay, { childList: true, subtree: true });
+		});
+		searchObserver.observe(document.body, { childList: true });
+		document.querySelectorAll('[id="quarto-search"]').forEach((host) => {
+			searchObserver.observe(host, { childList: true, subtree: true });
+		});
+
+		// The site banner gets a name, so that a screen reader lists it with one.
+		// Remove when: never.
+		// Not SCSS: the accessible name is an attribute, which CSS cannot set.
+		const siteHeader = document.getElementById("quarto-header");
+		if (siteHeader && labels["site-banner"] && !siteHeader.getAttribute("aria-label")) {
+			siteHeader.setAttribute("aria-label", labels["site-banner"]);
+		}
+
+		// A category list or a title meta strip outside every landmark becomes a
+		// named landmark, so the region rule passes. `common/html/a11y-document.html`
+		// already wraps a category list that follows its title, so this skips it,
+		// and it skips the copies in the sidebar toggle, which are not unique.
+		// Related upstream: https://github.com/quarto-dev/quarto-cli/issues/14377
+		// Remove when: Quarto puts the listing landmarks inside a landmark.
+		// Not SCSS: a role is an attribute, which CSS cannot set.
+		const insideLandmark = (el) =>
+			el &&
+			el.closest(
+				'main, [role="main"], aside, [role="complementary"], nav, [role="navigation"], section[aria-label], section[aria-labelledby]',
+			);
+		const inToggleClone = (el) => el && el.closest(".quarto-sidebar-toggle-contents, .quarto-sidebar-toggle");
+		const labelOnce = (el, role, label) => {
+			if (!el || el.getAttribute("role") || insideLandmark(el.parentElement)) return;
+			el.setAttribute("role", role);
+			if (label && !el.getAttribute("aria-label")) el.setAttribute("aria-label", label);
+		};
+
+		document.querySelectorAll(".quarto-listing-category").forEach((el) => {
+			if (inToggleClone(el)) return;
+			labelOnce(el, "complementary", labels["listing-filters"]);
+		});
+		// An empty strip (Quarto writes it with whitespace only) is hidden by SCSS and has no landmark.
+		document.querySelectorAll(".quarto-title-meta").forEach((el) => {
+			if (el.firstElementChild) labelOnce(el, "region", labels["page-metadata"]);
+		});
+
+		// Quarto marks the sidebar link to the current page with a class only, so
+		// a screen reader cannot tell which page is current. The copy of the
+		// sidebar that Quarto shows when content overlaps it is cloned later, and
+		// keeps the attribute.
+		// Upstream: https://github.com/quarto-dev/quarto-cli/issues/15190
+		// Remove when: the minimum Quarto version includes the fix.
+		// Not SCSS: aria-current is an attribute, which CSS cannot set.
+		document.querySelectorAll("#quarto-sidebar .sidebar-link.active:not([aria-current])").forEach((link) => {
+			link.setAttribute("aria-current", "page");
+		});
+
+		// The accessible name of the previous and next page links is the page
+		// title alone; only the arrow icons show the direction. Add the direction
+		// to the name, before the title so the visible text stays in the name.
+		// Upstream: https://github.com/quarto-dev/quarto-cli/issues/14804
+		// Remove when: the minimum Quarto version includes the fix.
+		// Not SCSS: the accessible name is an attribute, which CSS cannot set.
+		[
+			[".nav-page-previous", labels.previous],
+			[".nav-page-next", labels.next],
+		].forEach(([side, direction]) => {
+			if (!direction) return;
+			document.querySelectorAll(`.page-navigation ${side} a.pagination-link`).forEach((link) => {
+				const title = (link.getAttribute("aria-label") || link.textContent).trim();
+				if (!title.startsWith(`${direction}:`)) {
+					link.setAttribute("aria-label", `${direction}: ${title}`);
+				}
+			});
+		});
+
+		// A table of contents in a side column comes before the page title in the
+		// document, so the page starts with its "On this page" h2 and not with
+		// the h1. The TOC nav keeps its name, so remove the heading role only.
+		// Upstream: https://github.com/quarto-dev/quarto-cli/issues/12568
+		// Remove when: the minimum Quarto version includes the fix.
+		// Not SCSS: the heading role is part of the element, which CSS cannot change.
+		const tocTitle = document.querySelector("nav#TOC > h2#toc-title");
+		const pageTitle = document.querySelector("h1");
+		if (tocTitle && pageTitle && tocTitle.compareDocumentPosition(pageTitle) & Node.DOCUMENT_POSITION_FOLLOWING) {
+			tocTitle.setAttribute("role", "presentation");
+		}
+
+		// Navigation icons: in the navbar, the sidebar and the footer, Quarto
+		// writes each `icon:` as <i role="img"> with no name, and writes empty
+		// title and aria-label attributes on a tool with no `text:`. Hide the icon
+		// when the link has text. Otherwise name the link from the icon, and hide
+		// the icon.
+		// Upstream: https://github.com/quarto-dev/quarto-cli/issues/15123 (icon beside text)
+		// Upstream: https://github.com/quarto-dev/quarto-cli/issues/14828 (icon-only tools)
+		// Remove when: the minimum Quarto version includes both fixes.
+		// Not SCSS: roles and names are attributes, which CSS cannot set.
+		const iconName = (icon) => {
+			const glyph = Array.from(icon.classList).find((name) => name.startsWith("bi-"));
+			if (!glyph) return "";
+			const words = glyph.slice(3).replace(/-/g, " ");
+			return words.charAt(0).toUpperCase() + words.slice(1);
+		};
+		document.querySelectorAll("#quarto-header a i.bi, #quarto-sidebar a i.bi, .nav-footer a i.bi").forEach((icon) => {
+			const link = icon.closest("a");
+			["title", "aria-label"].forEach((name) => {
+				if (link.getAttribute(name) === "") link.removeAttribute(name);
+			});
+			const hasText = link.textContent.trim() !== "";
+			const name = hasText ? "" : icon.getAttribute("aria-label") || link.getAttribute("title") || iconName(icon);
+			if (!hasText && !link.getAttribute("aria-label")) {
+				if (!name) return;
+				link.setAttribute("aria-label", name);
+			}
+			if (icon.getAttribute("role") === "img") icon.removeAttribute("role");
+			icon.setAttribute("aria-hidden", "true");
+		});
+	});
+</script>

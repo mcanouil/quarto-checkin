@@ -1,0 +1,16 @@
+---
+title: stop-privacy-contact
+format: html
+filters:
+  - checkin
+extensions:
+  checkin:
+    relay: https://checkin.example.workers.dev
+    privacy:
+      controller: Example Training
+      legal-basis: consent
+---
+
+## Section
+
+Content.

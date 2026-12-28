@@ -1,0 +1,18 @@
+---
+title: stop-expiry-high
+format: html
+filters:
+  - checkin
+extensions:
+  checkin:
+    relay: https://checkin.example.workers.dev
+    expires-after: 169
+    privacy:
+      controller: Example Training
+      contact: privacy@example.org
+      legal-basis: consent
+---
+
+## Section
+
+Content.

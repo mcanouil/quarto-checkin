@@ -1,0 +1,16 @@
+---
+title: stop-privacy-controller
+format: html
+filters:
+  - checkin
+extensions:
+  checkin:
+    relay: https://checkin.example.workers.dev
+    privacy:
+      contact: privacy@example.org
+      legal-basis: consent
+---
+
+## Section
+
+Content.

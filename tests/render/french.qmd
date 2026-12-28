@@ -1,0 +1,20 @@
+---
+title: french
+format: html
+filters:
+  - checkin
+lang: fr
+language:
+  checkin-leave: Partir
+extensions:
+  checkin:
+    relay: https://checkin.example.workers.dev
+    privacy:
+      controller: Example Training
+      contact: privacy@example.org
+      legal-basis: consent
+---
+
+## Section
+
+Content.

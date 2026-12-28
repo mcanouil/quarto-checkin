@@ -1,0 +1,83 @@
+---
+title: "Run a workshop"
+subtitle: "Before, during and after a session of one day or two."
+description: "Test the network, start a session, share the join link, answer requests for help and end the session."
+---
+
+## Before the workshop
+
+1. Open `https://checkin-relay.<account>.workers.dev/v1/info` on the network of the participants.
+2. Make sure that the page shows a version and a region.
+
+Some company filters block every `workers.dev` address.
+If the page does not show, ask their IT team to allow the address of your relay, or use another network, such as a phone.
+There is no option to move the relay to your own domain.
+The course itself works without the relay.
+
+Use a computer of the participants if you can.
+A test from your own connection does not show what their filter blocks.
+
+## Start a session
+
+1. Open the trainer page of your website.
+2. Type the owner secret, and select "Start session".
+3. Save the trainer link now.
+4. Share the join link or its QR code with the participants.
+
+::: {.callout-warning}
+The trainer link opens everything, and the page cannot show it again.
+Keep it to yourself.
+The history of your browser also keeps it, so use a private window or delete that entry.
+A browser that synchronises its history can copy the link to your other devices.
+:::
+
+::: {.callout-warning}
+Do not project the trainer page.
+It shows names, requests and messages.
+To show the QR code, share the join link in your slides or on a separate screen.
+:::
+
+The browser keeps the owner secret, so the next session needs one click.
+"Forget the owner secret on this browser" removes it.
+
+## During the workshop
+
+A participant opens the join link, reads the notice, types a name and selects "Join".
+The panel then follows them from page to page.
+
+![The panel of a participant who asked for help.](assets/screenshots/panel.png){fig-alt="Check-in panel with the name Bob, a request waiting for the trainer, and a sent message about an error." width="360"}
+
+On the trainer page:
+
+- Requests for help come first, the oldest at the top.
+- "Seen" tells the participant that you saw the request. "Done" closes it.
+- A message stays new until you mark it as seen.
+- "quiet" marks a participant with no change for 15 minutes.
+- "Close joining" stops new participants. The other participants continue.
+- "Remove" deletes a participant and blocks their browser for this session.
+
+The participants' progress arrives at most every 15 seconds.
+Requests for help and messages go at once.
+
+## A two-day workshop
+
+A session ends after 72 hours unless you set [`expires-after`](reference.qmd), up to 168 hours.
+You cannot extend a session after it starts.
+Make sure that the value covers both days.
+
+On the second day, open the trainer page in the same browser, or open the trainer link.
+Participants open the course in the same browser as the day before, and they are still joined.
+
+If you lose both the browser and the trainer link, start a new session.
+Participants join it, and their progress is sent again.
+Earlier messages do not come back.
+
+## End the session
+
+Select "End session", then confirm.
+The relay deletes all the data, and the trainer page deletes your keys.
+Then delete the saved trainer link.
+
+If the relay does not answer, the page says that nothing was deleted yet.
+Try again.
+If you do not end the session, the relay deletes it when it expires.

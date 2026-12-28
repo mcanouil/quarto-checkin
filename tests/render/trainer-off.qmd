@@ -1,0 +1,9 @@
+---
+title: page
+format: html
+filters:
+  - checkin
+---
+
+::: {.checkin-trainer}
+:::

@@ -12,3 +12,17 @@ CITATION.cff
 
 # The test framework and the cases it runs against the extension.
 tests
+
+# The sources of the browser code. The built files are in _extensions/.
+src
+build.mjs
+node_modules
+package.json
+package-lock.json
+playwright.config.ts
+tsconfig.json
+vitest.config.ts
+
+# The relay, which a trainer deploys from the repository.
+relay
+benchmarks
