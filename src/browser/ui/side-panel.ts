@@ -157,9 +157,8 @@ export function sidePanel(a: {
     element.close();
     showInMode();
 
-    if (isInside) focused!.focus({ preventScroll: true });
-    else if (narrow.matches) title.focus({ preventScroll: true });
-    else focused?.focus({ preventScroll: true });
+    // A modal panel takes the focus that was in the page.
+    (isInside || !narrow.matches ? focused : title)?.focus({ preventScroll: true });
     if (field && selection) field.setSelectionRange(selection[0], selection[1], selection[2] ?? undefined);
     [body, field].forEach((part, index) => {
       if (part) part.scrollTop = scrolled[index]!;

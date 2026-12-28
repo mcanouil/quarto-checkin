@@ -5,13 +5,20 @@ import { contrastOf } from "./contrast";
 
 export const panel = (page: Page) => page.locator("dialog.checkin-side");
 
-export async function joinAndAskForHelp(page: Page, link: string): Promise<void> {
+export async function join(page: Page, link: string): Promise<void> {
   await page.goto(link);
   await panel(page).getByRole("textbox", { name: "Name" }).fill("Ada");
   await panel(page).getByRole("button", { name: "Join", exact: true }).click();
+}
+
+export async function joinAndAskForHelp(page: Page, link: string): Promise<void> {
+  await join(page, link);
   await panel(page).getByRole("button", { name: "I need help", exact: true }).click();
   await expect(panel(page).getByRole("button", { name: "Cancel request" })).toBeVisible();
 }
+
+/** Safari goes to buttons only with the Alt key. */
+export const tabKey = (browserName: string) => (browserName === "webkit" ? "Alt+Tab" : "Tab");
 
 /** Opens each area, so that its controls are checked too. */
 export async function openAreas(scope: Locator): Promise<void> {
@@ -63,8 +70,7 @@ export async function checkControls(page: Page, scope: Locator, browserName: str
 
 /** Walks the controls with the Tab key, as a person does, and measures each outline. */
 async function checkFocus(page: Page, names: string[], browserName: string): Promise<void> {
-  // Safari goes to buttons only with the Alt key.
-  const tab = browserName === "webkit" ? "Alt+Tab" : "Tab";
+  const tab = tabKey(browserName);
   const missed = new Set(names.keys());
   await page.locator('[data-check="0"]').focus();
   await page.keyboard.press(`Shift+${tab}`);

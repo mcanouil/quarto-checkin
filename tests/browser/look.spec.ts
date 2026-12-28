@@ -1,9 +1,9 @@
 // The shared look and the side panel, with the panel of the participant as the subject.
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { join as joinWith, panel, tabKey } from "./checks";
 import { contrastOf } from "./contrast";
 import { newSession } from "./trainer";
 
-const panel = (page: Page) => page.locator("dialog.checkin-side");
 const launcher = (page: Page) => page.locator(".checkin-launcher");
 const button = (page: Page, name: string) => panel(page).getByRole("button", { name, exact: true });
 const message = (page: Page) => panel(page).getByRole("textbox", { name: "Message to the trainer" });
@@ -12,9 +12,7 @@ const isModal = (page: Page) => panel(page).evaluate((element) => element.matche
 
 async function join(page: Page) {
   const session = await newSession();
-  await page.goto(session.joinLink("/setup.html"));
-  await panel(page).getByRole("textbox", { name: "Name" }).fill("Ada");
-  await button(page, "Join").click();
+  await joinWith(page, session.joinLink("/setup.html"));
   await expect(button(page, "Leave")).toBeVisible();
 }
 
@@ -163,8 +161,7 @@ const look = (target: Locator) =>
 
 for (const colorScheme of ["light", "dark"] as const) {
   test(`each button reacts in ${colorScheme}`, async ({ browserName, page }) => {
-    // Safari goes to buttons only with the Alt key.
-    const tab = browserName === "webkit" ? "Alt+Tab" : "Tab";
+    const tab = tabKey(browserName);
     // Without the transitions, a colour is final at once.
     await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
     await join(page);

@@ -396,13 +396,11 @@ body:has(.checkin-launcher:not([hidden])):not(:has(#quarto-content)) {
   display: none;
 }
 
-/* The same width is in side-panel.ts, which makes the panel modal. */
-@media (max-width: 700px) {
-  .checkin-side {
-    inset: 0;
-    width: 100%;
-    border: 0;
-  }
+/* A modal panel fills the screen. side-panel.ts decides at which width. */
+.checkin-side:modal {
+  inset: 0;
+  width: 100%;
+  border: 0;
 }
 
 .checkin-stack {

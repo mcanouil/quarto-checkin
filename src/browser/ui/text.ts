@@ -41,12 +41,17 @@ export function submitButton(label: string, level: Level = "neutral"): HTMLButto
   return h("button", { type: "submit", class: LEVELS[level] }, label);
 }
 
-/** Without an icon name, the button has no icon. Nothing is written when nothing changes. */
-export function setLabel(button: HTMLButtonElement, label: string, iconName?: IconName): void {
-  if (button.textContent === label && button.dataset.icon === iconName) return;
-  if (iconName) button.dataset.icon = iconName;
-  else delete button.dataset.icon;
-  button.replaceChildren(...(iconName ? [icon(iconName)] : []), label);
+/** Writes nothing when nothing changes, so that live text is not read again. */
+export function setText(element: Element, text: string): void {
+  if (element.textContent !== text) element.textContent = text;
+}
+
+/** Without an icon name, the element has no icon. Nothing is written when nothing changes. */
+export function setLabel(element: HTMLElement, label: string, iconName?: IconName): void {
+  if (element.textContent === label && element.dataset.icon === iconName) return;
+  if (iconName) element.dataset.icon = iconName;
+  else delete element.dataset.icon;
+  element.replaceChildren(...(iconName ? [icon(iconName)] : []), label);
 }
 
 /** A page, and the part of it that the person is in. */

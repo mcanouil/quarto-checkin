@@ -4,11 +4,11 @@ import { LIMITS, type ParticipantState } from "../../shared/protocol";
 import type { CheckinConfig } from "../config";
 import { fitsLength, NO_VIEW, type Participant, type View } from "../participant";
 import { RelayFailure } from "../relay-client";
-import { icon, type IconName } from "./icons";
+import { icon } from "./icons";
 import { noticeContent } from "./notice";
 import { area, note, takeCorners } from "./parts";
 import { sidePanel } from "./side-panel";
-import { button, formatDate, h, placeText, setLabel, submitButton, translator } from "./text";
+import { button, formatDate, h, placeText, setLabel, setText, submitButton, translator } from "./text";
 
 export function mountPanel(a: {
   participant: Participant | null;
@@ -94,13 +94,6 @@ export function mountPanel(a: {
     fail(error, t("name-error"), input);
     input.focus();
     return null;
-  }
-
-  /** Replaces the icon and the text of a line, and writes nothing when nothing changes. */
-  function mark(element: Element, iconName: IconName, text: string) {
-    if (element.textContent === text && element.getAttribute("data-icon") === iconName) return;
-    element.setAttribute("data-icon", iconName);
-    element.replaceChildren(icon(iconName), text);
   }
 
   // Before joining.
@@ -273,7 +266,7 @@ export function mountPanel(a: {
 
   let shownName = "";
   const items = new Map<string, { item: HTMLElement; seen: HTMLElement }>();
-  let shownFacts: string | undefined;
+  let shownFacts = "";
 
   /** The status in a few words, for the closed button and for screen readers. Empty when there is nothing to tell. */
   function summary({ status, help }: View): string {
@@ -301,7 +294,7 @@ export function mountPanel(a: {
         items.set(id, shown);
         list.append(shown.item);
       }
-      mark(shown.seen, seen ? "seen" : "done", t(seen ? "seen" : "sent"));
+      setLabel(shown.seen, t(seen ? "seen" : "sent"), seen ? "seen" : "done");
     }
   }
 
@@ -317,11 +310,11 @@ export function mountPanel(a: {
     if (launcher.hidden) close();
 
     const title = isJoined ? current.name : status === "invited" ? t("join-title") : t("title");
-    if (panel.title.textContent !== title) panel.title.textContent = title;
+    setText(panel.title, title);
     if (!isJoined) panel.status.replaceChildren();
-    else if (status === "offline") mark(panel.status, "offline", t("short-offline"));
-    else if (current.paused) mark(panel.status, "pause", t("short-paused"));
-    else mark(panel.status, "live", t("state-sharing"));
+    else if (status === "offline") setLabel(panel.status, t("short-offline"), "offline");
+    else if (current.paused) setLabel(panel.status, t("short-paused"), "pause");
+    else setLabel(panel.status, t("state-sharing"), "live");
 
     const isOver = status === "over" || status === "removed";
     const unreachable = status === "offline" && !isJoined;
@@ -330,7 +323,7 @@ export function mountPanel(a: {
     ended.hidden = reasonText === "";
     dismiss.parentElement!.hidden = !isOver;
     state.classList.toggle("checkin-error", !isOver);
-    if (stateText.textContent !== reasonText) stateText.textContent = reasonText;
+    setText(stateText, reasonText);
     const stateIcon = status === "over" ? "done" : "warning";
     if (state.dataset.icon !== stateIcon) {
       state.dataset.icon = stateIcon;
@@ -345,7 +338,7 @@ export function mountPanel(a: {
     if (factsKey !== shownFacts) {
       shownFacts = factsKey;
       notice.replaceChildren(...(expiresAt === null ? [] : [noticeContent(config, { region, expiresAt })]));
-      if (expiresAt !== null) mark(deadline, "clock", t("deleted-on", { date: formatDate(expiresAt) }));
+      if (expiresAt !== null) setLabel(deadline, t("deleted-on", { date: formatDate(expiresAt) }), "clock");
     }
     noticeArea.hidden = factsKey === "" || isOver;
 
@@ -358,7 +351,7 @@ export function mountPanel(a: {
       help.hidden = current.help !== "none";
       helpNote.hidden = current.help === "none";
       if (current.help !== "none") {
-        mark(helpText, current.help === "seen" ? "seen" : "clock", t(`help-${current.help}`));
+        setLabel(helpText, t(`help-${current.help}`), current.help === "seen" ? "seen" : "clock");
       }
       setLabel(pause, t(current.paused ? "resume" : "pause"), current.paused ? "live" : "pause");
       showMessages(current);

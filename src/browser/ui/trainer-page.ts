@@ -35,7 +35,7 @@ import { openStore } from "../store";
 import { type Person, startTrainer, type Trainer, type TrainerErrorKey, type TrainerView } from "../trainer";
 import type { Place } from "../../shared/protocol";
 import { takeCorners } from "./parts";
-import { button, formatDate, h, type Level, placeText, setLabel, submitButton, type Text, translator } from "./text";
+import { button, formatDate, h, type Level, placeText, setLabel, setText, submitButton, type Text, translator } from "./text";
 
 /** How often the waiting times are written again. */
 const TICK = 15_000;
@@ -43,10 +43,6 @@ const TICK = 15_000;
 const WITH_REQUEST = 1000;
 
 type Sort = "least-advanced" | "name" | "last-change";
-
-function setText(element: Element, text: string): void {
-  if (element.textContent !== text) element.textContent = text;
-}
 
 /** Puts the children in this order. The one with the focus is not moved, because a move takes the focus away. */
 function arrange(parent: Element, wanted: Element[]): void {
