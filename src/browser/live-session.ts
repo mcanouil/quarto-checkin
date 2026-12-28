@@ -226,10 +226,11 @@ export function followSession(a: {
       }
     }
 
-    if (answer === null || answer.seq <= (row.answer?.time ?? Number.NEGATIVE_INFINITY)) return;
+    // The key of the row is the one that the ID of the participant proves. The relay chose the key of this envelope.
+    if (answer === null || row.state === null || answer.seq <= (row.answer?.time ?? Number.NEGATIVE_INFINITY)) return;
     try {
       const direction = "to-participant";
-      const key = await sharedKey(privateKey, publicKey, sessionId, direction);
+      const key = await sharedKey(privateKey, row.publicKey, sessionId, direction);
       const content = parseAnswer(await open(key, { sessionId, participantId, direction, envelope: answer }));
       if (answer.seq === content.time) keepAnswer(row, content);
     } catch {

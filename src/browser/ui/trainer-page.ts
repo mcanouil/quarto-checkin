@@ -28,6 +28,7 @@
 import { encode } from "uqr";
 import { systemClock } from "../clock";
 import { type CheckinConfig, readConfig, siteRoot } from "../config";
+import type { Link } from "../head";
 import { whenParsed } from "../local-set";
 import { RelayFailure, relayClient } from "../relay-client";
 import { openStore } from "../store";
@@ -549,7 +550,15 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
   render();
 }
 
-async function main(config: CheckinConfig, root: HTMLElement): Promise<void> {
+/** Leaves no private key where a later script of the page can read it. */
+function takeLink(): Link {
+  const api = window.quartoCheckin;
+  const link = api?.link ?? null;
+  if (api && link?.kind === "trainer") api.link = null;
+  return link;
+}
+
+async function main(config: CheckinConfig, root: HTMLElement, link: Link): Promise<void> {
   const t = translator(config.text);
   const tell = (text: string) => root.replaceChildren(h("p", { class: "checkin-error", role: "alert" }, text));
   const store = await openStore(siteRoot());
@@ -557,7 +566,7 @@ async function main(config: CheckinConfig, root: HTMLElement): Promise<void> {
   try {
     const trainer = await startTrainer({
       config,
-      link: window.quartoCheckin?.link ?? null,
+      link,
       store,
       relay: relayClient(config.relay),
       clock: systemClock,
@@ -574,5 +583,5 @@ whenParsed(() => {
   const root = document.querySelector<HTMLElement>(".checkin-trainer");
   if (!root) return;
   root.classList.add("checkin-ui");
-  void main(readConfig(), root);
+  void main(readConfig(), root, takeLink());
 });

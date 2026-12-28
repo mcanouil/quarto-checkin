@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test } from "vitest";
 import type { CheckinConfig } from "../../src/browser/config";
 import type { Link } from "../../src/browser/head";
 import { startTrainer, type Trainer } from "../../src/browser/trainer";
-import { hashToken, trainerToken } from "../../src/shared/crypto";
+import { hashToken, newIdentity, seal, sharedKey, trainerToken } from "../../src/shared/crypto";
 import {
   FakeBrowser,
   FakeClock,
@@ -527,6 +527,33 @@ describe("answers", () => {
     await clock.advance(SECOND);
     await trainer.markSeen(ada.id);
     expect(await ada.answer()).toMatchObject({ helpStatus: "seen", messagesSeen: ["m1"] });
+  });
+
+  test("an answer that the relay sealed with its own key does not undo a mark", async () => {
+    const { trainer } = await started();
+    const ada = await FakePerson.join(relay, "Ada");
+    await ada.say("m1");
+    await settle();
+    await trainer.markMessagesSeen(ada.id);
+    await settle();
+    expect(personOf(trainer, ada).newMessages).toEqual([]);
+
+    const { sessionId, publicKey } = relay;
+    const direction = "to-participant";
+    const { keys, publicKey: ownKey } = await newIdentity(false);
+    const time = clock.now() + MINUTE;
+    const answer = await seal(await sharedKey(keys.privateKey, publicKey, sessionId, direction), {
+      sessionId,
+      participantId: ada.id,
+      publicKey,
+      seq: time,
+      direction,
+      content: { helpId: null, helpStatus: null, messagesSeen: [], time },
+    });
+    const row = relay.rows.get(ada.id)!;
+    relay.store({ ...row, envelope: { ...row.envelope, publicKey: ownKey }, answer });
+    await settle();
+    expect(personOf(trainer, ada).newMessages).toEqual([]);
   });
 
   test("an answer to a person who has left removes that person from the list", async () => {
