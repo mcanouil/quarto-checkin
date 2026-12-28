@@ -1,5 +1,6 @@
 // A set kept in the browser, or in memory when the browser refuses storage.
 import { siteRoot } from "./config";
+import type { Link } from "./head";
 
 /** The start of every key of this site. Read after the page has loaded. */
 export function storagePrefix(): string {
@@ -30,6 +31,18 @@ export function storedSet(key: string) {
     }
   };
   return { load, set };
+}
+
+/** Whether this browser has opened a join link of this site. Call it once the page is parsed. */
+export function joinLinkOpened(link: Link): boolean {
+  const key = `${storagePrefix()}joined`;
+  const here = link?.kind === "join";
+  try {
+    if (here) localStorage.setItem(key, "1");
+    return here || localStorage.getItem(key) !== null;
+  } catch {
+    return here;
+  }
 }
 
 /** Runs once the page is parsed: the script is loaded in `<head>`. */

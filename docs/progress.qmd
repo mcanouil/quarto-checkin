@@ -9,6 +9,7 @@ description: "The default progress provider of Checkin, and the JavaScript inter
 On any Quarto website, Checkin reports two things:
 
 - One module, made of the pages that the participant opened from the sidebar. A website without a sidebar has no module.
+  A page counts only if the browser had opened a join link by then.
 - The boxes ticked in the `.checkin-list` divs of the current page.
 
 ## With your own provider
