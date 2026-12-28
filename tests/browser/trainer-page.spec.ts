@@ -264,9 +264,12 @@ test("remove, close joining, mark all as seen and end", async ({ page }) => {
   const session = await openSession(page);
   await session.add({ name: "Ada", messages: [message("first")] });
   await session.add({ name: "Bob", messages: [message("second")] });
-  await expect(page.getByRole("heading", { name: "Messages (2, 2 new)" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Messages 2 new", exact: true })).toBeVisible();
+  const fresh = page.locator(".checkin-messages li").getByText("new", { exact: true });
+  await expect(fresh).toHaveCount(2);
   await button(page, "Mark all as seen").click();
-  await expect(page.getByRole("heading", { name: "Messages (2, 0 new)" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Messages", exact: true })).toBeVisible();
+  await expect(fresh).toHaveCount(0);
 
   await rows(page).filter({ hasText: "Ada" }).getByRole("button", { name: "Remove" }).click();
   await button(page, "Yes, remove").click();
@@ -510,3 +513,86 @@ for (const path of PAGES) {
     }
   });
 }
+
+test("Seen keeps its place and the focus", async ({ page }) => {
+  const session = await openSession(page);
+  await session.add({ name: "Ada", help: help(1) });
+  const sent: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().startsWith(RELAY) && request.method() !== "GET") sent.push(request.url());
+  });
+  const request = requests(page).filter({ hasText: "Ada" });
+  const seen = request.getByRole("button", { name: "Seen" });
+  await expect(seen.locator("svg")).toHaveCount(0);
+  const before = (await seen.boundingBox())!;
+  await seen.press("Enter");
+  await expect(seen).toHaveAttribute("aria-disabled", "true");
+  await expect(seen.locator("svg")).toHaveCount(1);
+  const after = (await seen.boundingBox())!;
+  for (const side of ["x", "y", "width", "height"] as const) expect(Math.abs(after[side] - before[side]), side).toBeLessThan(1);
+  await expect(seen).toBeFocused();
+  expect(sent.length).toBeGreaterThan(0);
+  const count = sent.length;
+  await seen.press("Enter");
+  await seen.press("Space");
+  // A request that does go out shows that the two presses had their turn.
+  await request.getByRole("button", { name: "Done" }).click();
+  await expect(request).toHaveCount(0);
+  expect(sent.length).toBe(count + 1);
+});
+
+test("the width of the area decides on cards", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const session = await openSession(page);
+  await session.add({ name: "Ada", progress: progress(1) });
+  await expect(rows(page)).toHaveCount(1);
+  const row = page.locator(".checkin-people tbody tr");
+  const label = () =>
+    row.locator("td").first().evaluate((element) => getComputedStyle(element, "::before").content);
+  await expect(row).toHaveCSS("display", "table-row");
+
+  await page.addStyleTag({ content: ".checkin-trainer { max-width: 600px; }" });
+  await expect(row).not.toHaveCSS("display", "table-row");
+  expect(await label()).toContain("Now on");
+  await expect(page.getByRole("table")).toHaveCount(1);
+  await expect(page.getByRole("columnheader")).toHaveCount(6);
+  await expect(names(page)).toHaveText(["Ada"]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1280);
+});
+
+test("a bar is hidden from assistive technology, and shows the part that is done", async ({ page }) => {
+  const session = await openSession(page);
+  await session.add({ name: "Ada", progress: progress(1) });
+  await session.add({ name: "Bob" });
+  const ada = rows(page).filter({ hasText: "Ada" });
+  const bar = ada.locator(".checkin-meter").first();
+  await expect(ada.getByRole("cell").nth(1)).toHaveText("1 of 2");
+  await expect(bar).toHaveAttribute("aria-hidden", "true");
+  const share = await bar.evaluate((element) => element.firstElementChild!.getBoundingClientRect().width / element.clientWidth);
+  expect(share).toBeCloseTo(0.5, 1);
+  const bob = rows(page).filter({ hasText: "Bob" });
+  await expect(bob.getByRole("cell").nth(1)).toHaveText("Not shared");
+  await expect(bob.locator(".checkin-meter:visible")).toHaveCount(0);
+  await expect(page.getByRole("progressbar")).toHaveCount(0);
+});
+
+test("an empty session shows one note and no list", async ({ page }) => {
+  const session = await openSession(page);
+  const trainer = page.locator(".checkin-trainer");
+  const nobody = trainer.locator(".checkin-note").filter({ hasText: "Nobody has joined yet." });
+  await expect(nobody).toBeVisible();
+  await expect(trainer.getByRole("heading", { level: 2 })).toHaveCount(0);
+  await expect(trainer.getByRole("list")).toHaveCount(0);
+  await expect(trainer.getByRole("table")).toHaveCount(0);
+  await expect(page.getByLabel("Sort by")).toBeHidden();
+  await session.add({ name: "Ada" });
+  await expect(rows(page)).toHaveCount(1);
+  await expect(nobody).toBeHidden();
+});
+
+test("names keep their capitals", async ({ page }) => {
+  const session = await openSession(page);
+  await page.addStyleTag({ content: "th { text-transform: uppercase; }" });
+  await session.add({ name: "McAda" });
+  await expect(names(page)).toHaveCSS("text-transform", "none");
+});

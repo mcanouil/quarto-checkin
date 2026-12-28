@@ -7,6 +7,7 @@ import { RelayFailure, relayClient } from "../relay-client";
 import { openStore } from "../store";
 import { type Person, startTrainer, type Trainer, type TrainerErrorKey, type TrainerView } from "../trainer";
 import type { Place } from "../../shared/protocol";
+import { icon } from "./icons";
 import { joinView } from "./join-view";
 import { copyLink, note, takeCorners } from "./parts";
 import { followBars, sidePanel } from "./side-panel";
@@ -310,14 +311,16 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
 
   // The requests.
 
-  const helpHeading = h("h2", { id: "checkin-trainer-help", tabindex: "-1" });
+  const pill = () => h("span", { class: "checkin-pill" });
+  const helpCount = pill();
+  const helpHeading = h("h2", { id: "checkin-trainer-help", tabindex: "-1" }, t("trainer-help"), " ", helpCount);
   const helpList = h("ul", { class: "checkin-requests", role: "list", "aria-labelledby": helpHeading.id });
   const showRequests = keyed(
     helpList,
     (id) => {
       const name = h("strong", { id: `checkin-request-${id}` });
       const place = h("span");
-      const waiting = h("span");
+      const waiting = h("span", { class: "checkin-with-icon" });
       const text = h("span", { class: "checkin-message" });
       const act = (label: string, run: () => Promise<void>, level?: Level) => {
         const element = button(label, () => void attempt(listError, run), level);
@@ -325,6 +328,7 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
         return element;
       };
       const seen = act(t("trainer-seen"), () => trainer.markSeen(id));
+      seen.classList.add("checkin-seen");
       const done = act(t("trainer-done"), () => trainer.markDone(id), "main");
       const element = h("li", {}, name, place, waiting, text, h("span", { class: "checkin-actions" }, seen, done));
       return { element, name, place, waiting, text, seen };
@@ -335,9 +339,11 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
       const message = messages.filter((m) => fresh.has(m.id) || m.sentAt >= help!.openedAt - WITH_REQUEST).at(-1);
       setText(part.name, nameOf(person));
       setText(part.place, placeText(help!.place));
-      setText(part.waiting, ago(person.helpSince!));
+      setLabel(part.waiting, ago(person.helpSince!), "clock");
       setText(part.text, message ? `“${message.text}”` : t("trainer-no-message"));
-      part.seen.setAttribute("aria-disabled", String(person.helpStatus === "seen"));
+      const seen = person.helpStatus === "seen";
+      part.seen.setAttribute("aria-disabled", String(seen));
+      setLabel(part.seen, t("trainer-seen"), seen ? "seen" : undefined);
     },
   );
 
@@ -355,7 +361,7 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
     sort = order.value as Sort;
     render();
   });
-  const nobody = h("p", {}, t("trainer-nobody"));
+  const nobody = note("join", t("trainer-nobody"));
   const columns = ["name", "place", "modules", "boxes", "change", "actions"] as const;
   const body = h("tbody", { role: "rowgroup" });
   const table = h(
@@ -370,18 +376,25 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
   );
 
   function count(label: string) {
+    const fill = h("span");
+    const meter = h("span", { class: "checkin-meter", "aria-hidden": "true" }, fill);
     const text = h("span");
-    const bar = h("progress", { "aria-label": label });
-    const element = h("td", { role: "cell", "data-label": label }, bar, text);
+    const element = h("td", { role: "cell", class: "checkin-count", "data-label": label }, meter, text);
     return {
       element,
       show(done: number | undefined, total: number) {
-        bar.hidden = done === undefined || total === 0;
-        bar.max = total || 1;
-        bar.value = done ?? 0;
+        meter.hidden = done === undefined || total === 0;
+        fill.style.inlineSize = `${(100 * (done ?? 0)) / (total || 1)}%`;
         setText(text, done === undefined ? t("trainer-not-shared") : t("trainer-of", { done: String(done), total: String(total) }));
       },
     };
+  }
+
+  /** Adds or removes `tag`, and writes nothing when it is already so. */
+  function mark(parent: Element, tag: Element, on: boolean): void {
+    if (on === (tag.parentElement === parent)) return;
+    if (on) parent.append(tag);
+    else tag.remove();
   }
 
   const showRows = keyed(
@@ -391,7 +404,10 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
       const place = h("td", { role: "cell", "data-label": t("trainer-column-place") });
       const modules = count(t("trainer-column-modules"));
       const boxes = count(t("trainer-column-boxes"));
-      const change = h("td", { role: "cell", "data-label": t("trainer-column-change") });
+      const time = h("span", { class: "checkin-time" });
+      const change = h("td", { role: "cell", "data-label": t("trainer-column-change") }, time);
+      const paused = h("span", { class: "checkin-tag" }, icon("pause"), t("trainer-paused"));
+      const quiet = h("span", { class: "checkin-tag" }, icon("clock"), t("trainer-quiet"));
       const remove = confirmed(
         t("trainer-remove"),
         t("trainer-remove-yes"),
@@ -401,7 +417,7 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
         name.id,
       );
       const element = h("tr", { role: "row" }, name, place, modules.element, boxes.element, change, h("td", { role: "cell" }, remove));
-      return { element, name, place, modules, boxes, change };
+      return { element, name, place, modules, boxes, change, time, paused, quiet };
     },
     (part, person: Person) => {
       const { place, progress, paused } = person.state;
@@ -412,14 +428,16 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
         progress?.modules.length ?? 0,
       );
       part.boxes.show(progress?.boxes.ticked, progress?.boxes.total ?? 0);
-      const marks = [paused ? t("trainer-paused") : "", person.quiet ? t("trainer-quiet") : ""].filter(Boolean);
-      setText(part.change, [ago(person.lastChange), ...marks].join(" · "));
+      setText(part.time, ago(person.lastChange));
+      mark(part.change, part.paused, paused);
+      mark(part.change, part.quiet, person.quiet);
     },
   );
 
   // The messages.
 
-  const messagesHeading = h("h2", { tabindex: "-1" });
+  const newCount = pill();
+  const messagesHeading = h("h2", { tabindex: "-1" }, t("trainer-messages"), " ", newCount);
   const markAll = button(t("trainer-mark-all"), () => void attempt(listError, () => trainer.markMessagesSeen()));
   const messageList = h("ul", { class: "checkin-messages" });
   interface Sent {
@@ -435,33 +453,28 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
     () => {
       const about = h("span");
       const text = h("span", { class: "checkin-message" });
-      return { element: h("li", {}, about, text), about, text };
+      const tag = h("span", { class: "checkin-tag" }, t("trainer-new"));
+      return { element: h("li", {}, about, text), about, tag, text };
     },
     (part, sent: Sent) => {
-      const marks = sent.fresh ? [t("trainer-new")] : [];
-      setText(part.about, [sent.from, placeText(sent.place), ago(sent.time), ...marks].join(" · "));
+      setText(part.about, [sent.from, placeText(sent.place), ago(sent.time)].join(" · "));
+      if (!sent.fresh) part.tag.remove();
+      else if (!part.tag.isConnected) part.about.after(part.tag);
       setText(part.text, sent.text);
     },
   );
 
-  const session = h(
+  const lists = h(
     "div",
     {},
-    bar,
-    ownNote,
-    offline,
-    unreadable,
-    listError,
     helpHeading,
     helpList,
-    everyone,
-    h("label", {}, t("trainer-sort"), order),
-    nobody,
+    h("div", { class: "checkin-row" }, everyone, h("label", {}, t("trainer-sort"), order)),
     table,
-    messagesHeading,
-    markAll,
+    h("div", { class: "checkin-row" }, messagesHeading, markAll),
     messageList,
   );
+  const session = h("div", {}, bar, ownNote, offline, unreadable, listError, nobody, lists);
 
   takeCorners();
   followBars();
@@ -541,11 +554,11 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
     else if (!ownField.isConnected) ownWarning.after(ownField);
     ownLink.value = trainerLink ?? "";
 
-    setText(helpHeading, t("trainer-help", { count: String(requests.length) }));
+    setText(helpCount, String(requests.length));
     showRequests(requests, (p) => p.id);
 
     nobody.hidden = people.length > 0;
-    table.hidden = people.length === 0;
+    lists.hidden = people.length === 0;
     showRows([...people].sort(ORDERS[sort]), (p) => p.id);
 
     const messages = people
@@ -563,7 +576,8 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
       )
       .sort((a, b) => b.time - a.time);
     const fresh = messages.filter((m) => m.fresh).length;
-    setText(messagesHeading, t("trainer-messages", { count: String(messages.length), new: String(fresh) }));
+    newCount.hidden = fresh === 0;
+    setText(newCount, t("trainer-new-count", { count: String(fresh) }));
     markAll.hidden = fresh === 0;
     showMessages(messages, (m) => m.key);
 
