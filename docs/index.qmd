@@ -116,6 +116,7 @@ Render the website, open the trainer page, and [start a session](workshop.qmd).
 
 Checkin needs Quarto 1.12 or later, which is a pre-release for now.
 Download it from the [pre-release page of Quarto](https://quarto.org/docs/download/prerelease.html).
+With Quarto 2, [other scripts can read the key in a link](privacy.qmd#what-encryption-does-not-cover).
 It works on HTML pages and dashboards.
 It adds nothing to other formats, such as Reveal.js slides or PDF, and a `.checkin-list` stays a plain list there.
 Without the `relay` option, it adds nothing to a page.

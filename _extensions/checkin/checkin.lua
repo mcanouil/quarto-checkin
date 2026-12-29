@@ -46,16 +46,14 @@ local function interface_text(meta, trainer)
 			file:close()
 		end
 	end
-	-- `meta.language` holds only what the document says, and it can be the path of a file.
-	sources[#sources + 1] = PANDOC_WRITER_OPTIONS.variables.quarto.language
+	sources[#sources + 1] = quarto.doc.language
 
 	local result = {}
 	for _, source in ipairs(sources) do
 		for key, value in pairs(source) do
 			local short = key:match("^checkin%-(.+)$")
 			if short and (trainer or PANEL_TRAINER_TEXT[short] or not short:match("^trainer%-")) then
-				-- `stringify` refuses the `Doc` values of the resolved table.
-				result[short] = pandoc.utils.type(value) == "Doc" and tostring(value) or pandoc.utils.stringify(value)
+				result[short] = pandoc.utils.stringify(value)
 			end
 		end
 	end
@@ -182,7 +180,8 @@ local function setup(meta, trainer)
 	quarto.doc.add_html_dependency({
 		name = EXTENSION_NAME,
 		scripts = {
-			-- Quarto moves this script above all others, so that none of them can read a key in the address.
+			-- Quarto 1 moves this script above all others, so that none of them can read a key in the address.
+			-- Quarto 2 ignores the attribute, and scripts before this one can read the key.
 			{ name = "checkin-head.js", path = "checkin-head.js", attribs = { ["data-relocate-top"] = "true" } },
 			"checkin.js",
 		},
