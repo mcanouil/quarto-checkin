@@ -28,6 +28,8 @@ Nothing is sent before a participant selects "Join", and no message without "Sen
 Opening a join link asks the relay for the public key of the session, the expiry and the region.
 So the relay receives an IP address and the session ID.
 A visitor without a join link contacts nothing.
+Until a join link is opened, a page of the course stores only the boxes that the visitor ticks, in the browser.
+Pages opened before that do not count in the progress.
 
 After "Join", the participant's browser sends:
 

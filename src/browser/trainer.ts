@@ -30,6 +30,8 @@ export interface TrainerView {
   people: Person[];
   /** The participants whose latest state cannot be read. */
   unreadable: number;
+  /** Those of `unreadable` that are not in `people`, because no state of theirs was ever read. */
+  unlisted: number;
   joining: boolean;
   expiresAt: number | null;
   /** Whether `start` works without typing the owner secret. */
@@ -50,6 +52,8 @@ export interface Trainer {
   /** Without an ID, it marks the messages of all people. */
   markMessagesSeen(personId?: string): Promise<void>;
   remove(personId: string): Promise<void>;
+  /** Removes the `unlisted`. It does not reject when the relay refuses one: `failure` tells why. */
+  removeUnlisted(): Promise<{ removed: number; failure?: unknown }>;
   setJoining(open: boolean): Promise<void>;
   /** Deletes everything on the relay, then the keys in this browser. */
   end(): Promise<void>;
@@ -73,7 +77,7 @@ export async function startTrainer(a: {
   let starting: ReturnType<Trainer["start"]> | null = null;
 
   function viewOf(): TrainerView {
-    const nothing = { people: [], unreadable: 0, joining: false, expiresAt: null };
+    const nothing = { people: [], unreadable: 0, unlisted: 0, joining: false, expiresAt: null };
     return { ...(active?.view() ?? { status: over ? "over" : "none", ...nothing }), secretKept };
   }
 
@@ -264,6 +268,7 @@ export async function startTrainer(a: {
     markMessagesSeen: async (id) =>
       id === undefined ? current().markAllMessagesSeen() : current().markMessagesSeen(id),
     remove: async (id) => current().remove(id),
+    removeUnlisted: async () => current().removeUnlisted(),
     setJoining: async (open) => current().setJoining(open),
 
     async end() {

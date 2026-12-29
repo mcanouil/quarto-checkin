@@ -14,6 +14,9 @@ description: "Limits of a Checkin session, what the extension does not do, and a
 | Message | 2,000 characters, and 20 messages at a time for each participant |
 | All the data of one participant | 64 KiB. The panel asks them to delete a message. |
 | Sends for each participant | 30 a minute |
+| Page title, module title and heading | 200 characters each. A longer one is cut. |
+| Address path of a page | 1,000 characters. A longer one is cut. |
+| Modules of a progress provider | 100. The others are not shown. |
 
 : Limits of a session. {.striped .hover tbl-colwidths="[40,60]"}
 
@@ -76,6 +79,15 @@ Send the link again.
 
 The live connection failed.
 The page asks for new data every 10 seconds, and it is otherwise the same.
+
+### The trainer page counts people whose data cannot be read
+
+Anyone who has the join link can send data that the trainer page cannot read, and can fill the session with it.
+In the "Session" panel, select "Close joining", then remove them with the button under the count.
+The button has the name "Remove those not in the list", with their number.
+While joining is closed, nobody new can join, so open it again only when you need to.
+A session takes 300 joins in total.
+If it reached that number, start a new session and share its join link privately.
 
 ### A link gives a session that is over
 

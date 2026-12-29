@@ -30,7 +30,7 @@ extensions:
 | `privacy.legal-basis` | string | With `relay` | | `legitimate-interests`, `consent`, `contract` or `public-task`. |
 | `privacy.interests` | string | With `legitimate-interests` | | Interests pursued. |
 | `privacy.dpo` | string | No | | Address of the data protection officer. |
-| `privacy.policy-url` | string | No | | Address of the privacy policy. |
+| `privacy.policy-url` | string | No | | Address of the privacy policy. It must start with `https://`. |
 | `expires-after` | integer | No | `72` | Hours that the data of a session is kept, from 1 to 168. |
 
 : Checkin options. {.striped .hover tbl-colwidths="[20,10,15,8,47]"}

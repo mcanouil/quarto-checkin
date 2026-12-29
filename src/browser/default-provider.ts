@@ -1,7 +1,8 @@
 // The provider for a site without its own: the boxes of the check lists, and
-// one module made of the pages opened from the sidebar.
+// one module made of the pages opened from the sidebar after a join link.
 import { boxes, onTick } from "./check-lists";
-import { storagePrefix, storedSet, whenParsed } from "./local-set";
+import type { Link } from "./head";
+import { joinLinkOpened, storagePrefix, storedSet, whenParsed } from "./local-set";
 import type { ProgressProvider } from "./progress";
 
 /** One name for a page: `a/index.html` is `a/`, and `b.html` is `b`. */
@@ -15,7 +16,7 @@ const sidebarPages = () =>
       .map(pagePath),
   );
 
-export function defaultProvider(): ProgressProvider {
+export function defaultProvider(link: Link): ProgressProvider {
   const listeners: (() => void)[] = [];
   const notify = () => {
     for (const listener of listeners) listener();
@@ -24,6 +25,7 @@ export function defaultProvider(): ProgressProvider {
 
   onTick(notify);
   whenParsed(() => {
+    if (!joinLinkOpened(link)) return;
     visited = storedSet(`${storagePrefix()}pages`);
     visited.set(pagePath(new URL(location.href)), true);
     notify();

@@ -89,6 +89,9 @@ function M.problems(cfg, written)
 	end
 
 	local privacy = cfg.privacy
+	if privacy.policyUrl and not privacy.policyUrl:match("^https://[^/]") then
+		add("`extensions.checkin.privacy.policy-url` must start with `https://`, not `" .. privacy.policyUrl .. "`.")
+	end
 	if not privacy.controller then
 		add("Set `extensions.checkin.privacy.controller`: who is responsible for the data.")
 	end
