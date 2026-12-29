@@ -30,53 +30,6 @@ local PANEL_TRAINER_TEXT = {
 	["trainer-quiet"] = true,
 }
 
---- @param path string A file of `language` keys
---- @return table|nil The keys, or nothing when the file does not exist
-local function read_language_file(path)
-	local file = io.open(path, "r")
-	if not file then
-		return nil
-	end
-	local text = file:read("a")
-	file:close()
-	return pandoc.read("---\n" .. text .. "\n---\n", "markdown").meta
-end
-
---- The `language` keys of the project, the folder and the document.
---- Quarto 1 gives them to the writer as one resolved table. Quarto 2 does not:
---- there, `meta.language` holds the merged keys, or the path of a file.
---- @param meta table Document metadata
---- @return table
-local function user_language(meta)
-	local context = PANDOC_WRITER_OPTIONS.variables.quarto
-	if context and context.language then
-		return context.language
-	end
-	local language = meta.language or {}
-	if pandoc.utils.type(language) == "table" then
-		return language
-	end
-	local path = pandoc.utils.stringify(language)
-	local root = quarto.project.directory or "."
-	-- The path is relative to the file that sets it: the document, or a `_metadata.yml` or
-	-- `_quarto.yml` in a folder above. After a leading `/`, it is relative to the project.
-	local folder = path:match("^/") and root or pandoc.path.directory(quarto.doc.input_file)
-	local relative = path:gsub("^/+", "")
-	while true do
-		local keys = read_language_file(pandoc.path.join({ folder, relative }))
-		if keys then
-			return keys
-		end
-		local parent = pandoc.path.directory(folder)
-		if folder == root or parent == folder then
-			break
-		end
-		folder = parent
-	end
-	log.log_warning(EXTENSION_NAME, "Cannot read the `language` file '" .. path .. "'. Its texts are not used.")
-	return {}
-end
-
 --- Read the interface text: English, then the language of the document,
 --- then the `language` keys of the project, the folder and the document.
 --- @param meta table Document metadata
@@ -87,17 +40,20 @@ local function interface_text(meta, trainer)
 	local names = { "_language.yml", "_language-" .. (lang:match("^%a+") or "en"):lower() .. ".yml" }
 	local sources = {}
 	for _, name in ipairs(names) do
-		sources[#sources + 1] = read_language_file(quarto.utils.resolve_path(name))
+		local file = io.open(quarto.utils.resolve_path(name), "r")
+		if file then
+			sources[#sources + 1] = pandoc.read("---\n" .. file:read("a") .. "\n---\n", "markdown").meta
+			file:close()
+		end
 	end
-	sources[#sources + 1] = user_language(meta)
+	sources[#sources + 1] = quarto.doc.language
 
 	local result = {}
 	for _, source in ipairs(sources) do
 		for key, value in pairs(source) do
 			local short = key:match("^checkin%-(.+)$")
 			if short and (trainer or PANEL_TRAINER_TEXT[short] or not short:match("^trainer%-")) then
-				-- `stringify` refuses the `Doc` values of the resolved table.
-				result[short] = pandoc.utils.type(value) == "Doc" and tostring(value) or pandoc.utils.stringify(value)
+				result[short] = pandoc.utils.stringify(value)
 			end
 		end
 	end
