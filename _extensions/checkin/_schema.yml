@@ -34,7 +34,7 @@ options:
         description: "Address of the data protection officer."
       policy-url:
         type: string
-        description: "Address of the privacy policy."
+        description: "Address of the privacy policy. It must start with `https://`."
   expires-after:
     type: integer
     default: 72

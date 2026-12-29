@@ -10,6 +10,7 @@ import {
   newToken,
   open,
   parseAnswer,
+  parseProgress,
   parseState,
   seal,
   sharedKey,
@@ -348,6 +349,69 @@ describe("parseState", () => {
       messages: Array.from({ length: 20 }, () => ({ ...message, text: "t".repeat(2000) })),
     };
     expect(parseState(full)).toEqual(full);
+  });
+
+  describe("limits", () => {
+    const place = (title: number, path: number, heading: number) => ({
+      title: "t".repeat(title),
+      path: "p".repeat(path),
+      heading: "h".repeat(heading),
+    });
+    const full = place(200, 1000, 200);
+    const inEveryPlace = (place: unknown) => ({
+      ...state,
+      place,
+      help: { ...state.help, place },
+      messages: [{ ...message, place }],
+    });
+    const week = 168 * 60 * 60 * 1000;
+
+    test.each([
+      ["at the limit", full],
+      ["one past it", place(201, 1001, 201)],
+    ])("keeps a title, path and heading %s to the limit, wherever a place is", (_, given) => {
+      expect(parseState(inEveryPlace(given))).toEqual(inEveryPlace(full));
+    });
+
+    test("cuts no character in two", () => {
+      const parsed = parseState({ ...state, place: { ...state.place, title: `${"t".repeat(199)}🐢` } });
+      expect(parsed.place!.title).toBe("t".repeat(199));
+    });
+
+    test.each([
+      [100, 200],
+      [101, 201],
+    ])("keeps at most 100 modules of %i, and 200 characters of a module title of %i", (count, length) => {
+      const module = { title: "m".repeat(length), opened: 1, total: 2 };
+      const progress = { modules: Array.from({ length: count }, () => module), boxes: { ticked: 0, total: 0 } };
+      const { modules } = parseProgress(progress);
+      expect(modules).toHaveLength(100);
+      expect(modules.every(({ title }) => title === "m".repeat(200))).toBe(true);
+    });
+
+    test.each([
+      ["a help request", (id: string) => ({ ...state, help: { ...state.help, id } })],
+      ["a message", (id: string) => ({ ...state, messages: [{ ...message, id }] })],
+    ])("accepts an ID of 64 characters for %s, and refuses a longer one", (_, withId) => {
+      expect(parseState(withId("i".repeat(64)))).toEqual(withId("i".repeat(64)));
+      expect(() => parseState(withId("i".repeat(65)))).toThrow(expect.objectContaining(unreadable));
+    });
+
+    test.each([
+      ["at the send", 0, 0],
+      ["after the send", 1, 0],
+      ["a week before the send", -week, -week],
+      ["more than a week before the send", -week - 1, -week],
+    ])("keeps a time %s within the range", (_, given, kept) => {
+      const at = state.sentAt + given;
+      const parsed = parseState({
+        ...state,
+        help: { ...state.help, openedAt: at },
+        messages: [{ ...message, sentAt: at }],
+      });
+      expect(parsed.help!.openedAt).toBe(state.sentAt + kept);
+      expect(parsed.messages[0]!.sentAt).toBe(state.sentAt + kept);
+    });
   });
 
   test.each<[string, unknown]>([

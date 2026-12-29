@@ -93,6 +93,7 @@ Each item of `states` is `{ participantId, envelope, answer, receivedAt }`.
 The relay keeps these six fields only.
 `seq` is a whole number of 0 or more.
 `nonce` has 16 characters.
+`ciphertext` has the length of a padded content, and the relay refuses a state or an answer of another length.
 
 In a state, `publicKey` is the key of the participant, and its ID must equal `participantId`.
 In an answer, `publicKey` is the key of the session, `participantId` is the receiver, and `seq` is the time of the answer.

@@ -48,6 +48,8 @@ page_has '<script type="application/json" id="checkin-config">'
 page_has '"relay":"https://checkin.example.workers.dev"'
 page_has 'checkin-head.js'
 page_has '"root":"./"'
+# A single document is not part of a project.
+page_has '"standalone":true'
 page_has '"expiresAfter":72'
 page_has '"controller":"Example \u003c/script> Training"'
 page_has '"contact":"privacy@example.org"'
@@ -102,6 +104,11 @@ render stop-http 1
 says 'HTTPS'
 render stop-localhost-lookalike 1
 says 'HTTPS'
+for case in http relative script; do
+	render "stop-policy-${case}" 1
+	says 'extensions.checkin.privacy.policy-url'
+done
+says 'javascript:alert(1)'
 for case in zero high fraction; do
 	render "stop-expiry-${case}" 1
 	says '1 to 168'
@@ -129,18 +136,31 @@ for fixture in trainer-off trainer-slides; do
 	page_lacks 'checkin-trainer'
 done
 
-# A page below the root of a website points back to it.
+# The document that a user copies holds its own trainer page.
+cp "${root}/example.qmd" .
+render example 0
+silent
+page_has '"standalone":true'
+page_has 'class="checkin-trainer"'
+page_has 'checkin-trainer.js'
+
+# A page below the root of a website points back to it, and the home page is not a single document.
 mkdir -p site/pages
 cp -R _extensions site/
 printf 'project:\n  type: website\nlanguage:\n  checkin-join: "From the project"\n' >site/_quarto.yml
 printf 'language:\n  checkin-leave: "From the folder"\n' >site/pages/_metadata.yml
 cp ok-localhost.qmd site/pages/page.qmd
+cp ok-localhost.qmd site/index.qmd
 name="project"
 html="site/_site/pages/page.html"
 log="$(quarto render site 2>&1)" || fail "the project does not render"
 page_has '"root":"../"'
 page_has '"join":"From the project"'
 page_has '"leave":"From the folder"'
+page_lacks '"standalone"'
+html="site/_site/index.html"
+page_has '"root":"./"'
+page_lacks '"standalone"'
 
 if [[ "${failures}" -gt 0 ]]; then
 	echo "${failures} check(s) failed."

@@ -318,6 +318,14 @@ export function followSession(a: {
     );
   }
 
+  /** Those whose state this browser never read. They are not in the list, so nothing else can remove them. */
+  const unlisted = () => [...rows].flatMap(([id, row]) => (row.unreadable && !row.state ? [id] : []));
+
+  async function remove(id: string): Promise<void> {
+    await ask(() => relay.removeParticipant(sessionId, id, token));
+    await enqueue(() => void rows.delete(id));
+  }
+
   return {
     sessionId,
     now,
@@ -357,7 +365,7 @@ export function followSession(a: {
       });
       const status: "live" | "polling" | "offline" = !reachable ? "offline" : connected ? "live" : "polling";
       const unreadable = [...rows.values()].filter((row) => row.unreadable).length;
-      return { status, people: withTags(people), unreadable, joining, expiresAt };
+      return { status, people: withTags(people), unreadable, unlisted: unlisted().length, joining, expiresAt };
     },
 
     markSeen: (id: string) => markHelp(id, "seen"),
@@ -370,9 +378,14 @@ export function followSession(a: {
       if (failure) throw failure.reason;
     },
 
-    async remove(id: string): Promise<void> {
-      await ask(() => relay.removeParticipant(sessionId, id, token));
-      await enqueue(() => void rows.delete(id));
+    remove,
+
+    /** Gives how many the relay removed, also when it did not remove all of them. */
+    async removeUnlisted(): Promise<{ removed: number; failure?: unknown }> {
+      const results = await Promise.allSettled(unlisted().map(remove));
+      const removed = results.filter((result) => result.status === "fulfilled").length;
+      const failed = results.find((result) => result.status === "rejected");
+      return failed ? { removed, failure: failed.reason } : { removed };
     },
 
     async setJoining(open: boolean): Promise<void> {

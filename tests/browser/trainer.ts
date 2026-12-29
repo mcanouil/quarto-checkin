@@ -71,6 +71,25 @@ export async function newLinkedSession(token?: string) {
   return {
     trainerLink: (path: string) => `${path}#checkin-trainer=${sessionId}.${scalar}`,
 
+    /**
+     * What anyone with the join link can send from a script: a join that the relay accepts, with a state that the
+     * trainer cannot read. The content is sealed for another key than the one of the session.
+     */
+    async addUnreadable(): Promise<void> {
+      const person = await newPerson();
+      const direction = "to-trainer";
+      const key = await sharedKey(person.keys.privateKey, person.publicKey, sessionId, direction);
+      const envelope = await seal(key, {
+        sessionId,
+        participantId: person.id,
+        publicKey: person.publicKey,
+        seq: 1,
+        direction,
+        content: {},
+      });
+      await relay.putState(sessionId, person.token, envelope);
+    },
+
     /** Adds one participant. The function that it returns sends their next state. */
     async add(state: Partial<ParticipantState> & { name: string }) {
       const person = await newPerson();

@@ -12,6 +12,16 @@ export const LIMITS = {
   participants: 100,
   requestBytes: 98304,
   sendsPerMinute: 30,
+  /** The longest session. */
+  sessionHours: 168,
+  /** The longest title, of a page or of a module, and heading. Longer ones are cut, as is a path. */
+  title: 200,
+  heading: 200,
+  /** A path is percent-encoded, so one character can take 9. */
+  path: 1000,
+  modules: 100,
+  /** The longest ID of a help request or of a message. */
+  id: 64,
   buckets: [1024, 4096, 16384, 65536],
 } as const;
 

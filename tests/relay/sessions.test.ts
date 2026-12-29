@@ -3,7 +3,15 @@ import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import type { Env } from "../../relay/src/session";
 import { JOINS, SessionStore } from "../../relay/src/store";
-import { hashToken, newToken } from "../../src/shared/crypto";
+import {
+  CIPHERTEXT_LENGTHS,
+  type Direction,
+  hashToken,
+  newKeyPair,
+  newToken,
+  seal,
+  sharedKey,
+} from "../../src/shared/crypto";
 import { LIMITS } from "../../src/shared/protocol";
 import {
   call,
@@ -241,6 +249,39 @@ describe("states and answers", () => {
     expectError(await call("PUT", pathOf(at, who), { token: who.token, body }), "bad-request");
   });
 
+  // The extension pads every content, so another length is not from the extension.
+  test.each(LIMITS.buckets)("takes a state and an answer that the extension sealed with %i bytes", async (bucket) => {
+    const at = await room();
+    const who = await person();
+    const own = await newKeyPair(false);
+    // The length prefix takes 4 bytes, and the quotes of a JSON text take 2.
+    const content = "a".repeat(bucket - 6);
+    const sealedBy = async (publicKey: string, direction: Direction) =>
+      seal(await sharedKey(own.privateKey, at.trainer.publicKey, at.trainer.id, direction), {
+        sessionId: at.trainer.id,
+        participantId: who.id,
+        publicKey,
+        seq: 1,
+        direction,
+        content,
+      });
+    const state = await sealedBy(who.publicKey, "to-trainer");
+    expect((await call("PUT", pathOf(at, who), { token: who.token, body: state })).status).toBe(200);
+    const answer = await sealedBy(at.trainer.publicKey, "to-participant");
+    expectOk(await call("PUT", `${pathOf(at, who)}/answer`, { token: at.trainer.token, body: answer }));
+  });
+
+  test.each([1, -1])("refuses a state and an answer whose length is %i from a padded one", async (difference) => {
+    const at = await room();
+    const who = await joined(at);
+    for (const length of CIPHERTEXT_LENGTHS) {
+      const body = envelope(who.id, who.publicKey, 2, "A".repeat(length + difference));
+      expectError(await call("PUT", pathOf(at, who), { token: who.token, body }), "bad-request");
+      const answer = { ...body, publicKey: at.trainer.publicKey };
+      expectError(await call("PUT", `${pathOf(at, who)}/answer`, { token: at.trainer.token, body: answer }), "bad-request");
+    }
+  });
+
   test("one send writes one row", async () => {
     const at = await room();
     const who = await person();
@@ -328,10 +369,11 @@ describe("limits", () => {
   test("a body above 96 KiB is too large", async () => {
     const at = await room();
     const who = await person();
-    const size = LIMITS.requestBytes - JSON.stringify(envelope(who.id, who.publicKey, 1, "")).length;
-    const body = (length: number) => envelope(who.id, who.publicKey, 1, "A".repeat(length));
-    expectError(await call("PUT", pathOf(at, who), { token: who.token, body: body(size + 1) }), "too-large");
-    expect((await call("PUT", pathOf(at, who), { token: who.token, body: body(size) })).status).toBe(200);
+    // A field that the relay does not keep fills the body to the size.
+    const body = (extra: string) => ({ ...envelope(who.id, who.publicKey, 1), extra });
+    const size = LIMITS.requestBytes - JSON.stringify(body("")).length;
+    expectError(await call("PUT", pathOf(at, who), { token: who.token, body: body("A".repeat(size + 1)) }), "too-large");
+    expect((await call("PUT", pathOf(at, who), { token: who.token, body: body("A".repeat(size)) })).status).toBe(200);
   });
 
   test("the 31st send in a minute waits, for that participant only", async () => {
@@ -456,7 +498,7 @@ test("a failure tells and logs nothing", async () => {
   const got = await send(at, who, 2);
   expectError(got, "server-error");
   expect(got.status).toBe(500);
-  for (const secret of [at.trainer.id, who.id, who.token, who.publicKey, "c2VhbGVk", "participants"]) {
+  for (const secret of [at.trainer.id, who.id, who.token, who.publicKey, "A".repeat(CIPHERTEXT_LENGTHS[0]!), "participants"]) {
     expect(got.text).not.toContain(secret);
   }
   for (const log of logs) expect(log).not.toHaveBeenCalled();

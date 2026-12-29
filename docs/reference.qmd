@@ -30,7 +30,7 @@ extensions:
 | `privacy.legal-basis` | string | With `relay` | | `legitimate-interests`, `consent`, `contract` or `public-task`. |
 | `privacy.interests` | string | With `legitimate-interests` | | Interests pursued. |
 | `privacy.dpo` | string | No | | Address of the data protection officer. |
-| `privacy.policy-url` | string | No | | Address of the privacy policy. |
+| `privacy.policy-url` | string | No | | Address of the privacy policy. It must start with `https://`. |
 | `expires-after` | integer | No | `72` | Hours that the data of a session is kept, from 1 to 168. |
 
 : Checkin options. {.striped .hover tbl-colwidths="[20,10,15,8,47]"}
@@ -75,8 +75,13 @@ An empty `.checkin-trainer` div puts the trainer page on any page of the website
 
 The page can be public.
 Without the owner secret or a trainer link, it shows only the start form.
-A page with this div has no participant panel.
+A page with this div has no participant panel, except in a document that is not part of a project.
 A browser that joined as a participant continues to share while it shows this page.
+
+In a document that is not part of a project, the join link opens that document.
+The participants see the trainer page and the participant panel together.
+In a website or a book, the join link opens the home page.
+Thus, the home page must use the filter.
 
 With `format: dashboard`, the page follows the dark theme only with `respect-user-color-scheme: true`:
 

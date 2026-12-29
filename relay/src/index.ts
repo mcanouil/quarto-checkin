@@ -1,6 +1,6 @@
 // The entry point of the relay: it checks the origin, the version and the form of a request,
 // then calls the object of the session.
-import { hashToken, idOf } from "../../src/shared/crypto";
+import { CIPHERTEXT_LENGTHS, hashToken, idOf } from "../../src/shared/crypto";
 import {
   type Envelope,
   type ErrorCode,
@@ -15,7 +15,6 @@ import { Refusal, sameHash, unauthorised } from "./store";
 export { Session } from "./session";
 
 const HOUR = 3_600_000;
-const LONGEST_HOURS = 168;
 const SHORTEST_SECRET = 24;
 
 const STATUS: Record<ErrorCode, number> = {
@@ -115,7 +114,8 @@ async function readEnvelope(request: Request, expected: string): Promise<Envelop
     !Number.isSafeInteger(seq) ||
     (seq as number) < 0 ||
     !matches(nonce, NONCE) ||
-    !matches(ciphertext, CONTENT)
+    !matches(ciphertext, CONTENT) ||
+    !CIPHERTEXT_LENGTHS.includes(ciphertext.length)
   ) {
     throw badRequest("The envelope is malformed, or it is for another participant.");
   }
@@ -144,8 +144,8 @@ async function start(request: Request, env: Env) {
   if (!matches(publicKey, PUBLIC_KEY)) throw badRequest("The public key is malformed.");
   if (!matches(trainerTokenHash, TOKEN)) throw badRequest("The hash of the trainer token is malformed.");
   const hours = expiresAfter as number;
-  if (!Number.isInteger(hours) || hours < 1 || hours > LONGEST_HOURS) {
-    throw badRequest(`The expiry must be a whole number of hours from 1 to ${LONGEST_HOURS}.`);
+  if (!Number.isInteger(hours) || hours < 1 || hours > LIMITS.sessionHours) {
+    throw badRequest(`The expiry must be a whole number of hours from 1 to ${LIMITS.sessionHours}.`);
   }
   const sessionId = await idOf(publicKey);
   const expiresAt = Date.now() + hours * HOUR;
