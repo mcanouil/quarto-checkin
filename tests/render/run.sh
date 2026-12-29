@@ -37,6 +37,20 @@ says() { grep -qF -- "$1" <<<"${log}" || fail "output lacks: $1"; }
 silent() { ! grep -qE '\(W\)|\(E\)|WARN|ERROR' <<<"${log}" || fail "output has a warning or an error"; }
 page_has() { grep -qF -- "$1" "${html}" 2>/dev/null || fail "page lacks: $1"; }
 page_lacks() { ! grep -qF -- "$1" "${html}" 2>/dev/null || fail "page has: $1"; }
+# page_text <participant|trainer>: the keys of the interface text that the page holds.
+# A participant page lacks each `trainer-` key that the filter does not list for the panel.
+page_text() {
+	local key panel
+	panel="$(sed -n '/^local PANEL_TRAINER_TEXT = {$/,/^}$/s/.*\["\(.*\)"\] = true.*/\1/p' _extensions/checkin/checkin.lua)"
+	[[ -n "${panel}" ]] || fail "no list of panel text in the filter"
+	while read -r key; do
+		if [[ "$1" == participant && "${key}" == trainer-* ]] && ! grep -qxF -- "${key}" <<<"${panel}"; then
+			page_lacks "\"${key}\":"
+		else
+			page_has "\"${key}\":"
+		fi
+	done < <(sed -n 's/^checkin-\([a-z0-9-]*\):.*/\1/p' _extensions/checkin/_language.yml)
+}
 # Quarto echoes the front matter itself, so that one line is left out.
 hides_secret() {
 	! grep -qF 'DoNotPrintMe' <<<"$(grep -v '^ *owner-secret:' <<<"${log}")" || fail "a message shows the secret"
@@ -48,6 +62,8 @@ page_has '<script type="application/json" id="checkin-config">'
 page_has '"relay":"https://checkin.example.workers.dev"'
 page_has 'checkin-head.js'
 page_has '"root":"./"'
+# A single document is not part of a project.
+page_has '"standalone":true'
 page_has '"expiresAfter":72'
 page_has '"controller":"Example \u003c/script> Training"'
 page_has '"contact":"privacy@example.org"'
@@ -58,6 +74,7 @@ page_has '"policyUrl":"https://example.org/privacy"'
 page_has '"join":"Join"'
 page_has '"leave":"Leave"'
 page_lacks 'checkin-trainer'
+page_text participant
 
 render ok-localhost 0
 silent
@@ -128,24 +145,51 @@ render trainer 0
 silent
 page_has 'checkin-trainer.js'
 page_has 'class="checkin-trainer"'
+page_text trainer
 for fixture in trainer-off trainer-slides; do
 	render "${fixture}" 0
 	silent
 	page_lacks 'checkin-trainer'
 done
 
-# A page below the root of a website points back to it.
+# The document that a user copies holds its own trainer page.
+cp "${root}/example.qmd" .
+render example 0
+silent
+page_has '"standalone":true'
+page_has 'class="checkin-trainer"'
+page_has 'checkin-trainer.js'
+# Outside a project, too, the trainer page needs all of its text.
+page_text trainer
+
+# A page below the root of a website points back to it, and the home page is not a single document.
 mkdir -p site/pages
 cp -R _extensions site/
-printf 'project:\n  type: website\nlanguage:\n  checkin-join: "From the project"\n' >site/_quarto.yml
+printf 'project:\n  type: website\nlanguage:\n  checkin-join: "From the project"\n  checkin-trainer-start: "Trainer only, from the project"\n  checkin-trainer-of: "Both, from the project"\n' >site/_quarto.yml
 printf 'language:\n  checkin-leave: "From the folder"\n' >site/pages/_metadata.yml
 cp ok-localhost.qmd site/pages/page.qmd
+cp trainer.qmd site/pages/trainer.qmd
+cp ok-localhost.qmd site/index.qmd
 name="project"
 html="site/_site/pages/page.html"
 log="$(quarto render site 2>&1)" || fail "the project does not render"
 page_has '"root":"../"'
 page_has '"join":"From the project"'
 page_has '"leave":"From the folder"'
+page_has '"trainer-of":"Both, from the project"'
+page_lacks 'Trainer only, from the project'
+page_text participant
+name="project-trainer"
+html="site/_site/pages/trainer.html"
+page_has '"join":"From the project"'
+page_has '"trainer-of":"Both, from the project"'
+page_has '"trainer-start":"Trainer only, from the project"'
+page_text trainer
+page_lacks '"standalone"'
+name="project-home"
+html="site/_site/index.html"
+page_has '"root":"./"'
+page_lacks '"standalone"'
 
 if [[ "${failures}" -gt 0 ]]; then
 	echo "${failures} check(s) failed."

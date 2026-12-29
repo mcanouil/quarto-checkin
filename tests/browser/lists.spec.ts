@@ -42,7 +42,8 @@ test("the same text on two pages shares one tick", async ({ page }) => {
 });
 
 test("the default provider reads the sidebar pages and the boxes", async ({ page }) => {
-  await page.goto("/index.html");
+  // A join link with no session behind it: the provider counts from here.
+  await page.goto("/index.html#checkin=AbCdEfGhIjKlMnOpQr-_12");
   expect(await read(page)).toEqual({ modules: [{ title: "Course", opened: 1, total: 5 }], boxes: { ticked: 0, total: 0 } });
   await page.goto("/setup.html");
   await page.getByRole("checkbox", { name: "Install Quarto" }).check();

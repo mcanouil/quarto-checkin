@@ -1,13 +1,15 @@
 import { env } from "cloudflare:workers";
-import { evictDurableObject, runDurableObjectAlarm } from "cloudflare:test";
+import { evictDurableObject, runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import worker from "../../relay/src/index";
+import type { Env } from "../../relay/src/session";
 import { newToken } from "../../src/shared/crypto";
 import type { ErrorCode, LiveMessage } from "../../src/shared/protocol";
 import {
   call,
   envelope,
   expectOk,
+  HOUR,
   joined,
   ORIGIN,
   pathOf,
@@ -26,16 +28,20 @@ afterEach(() => {
 
 type Event = LiveMessage | { closed: number } | { text: string };
 
-function ask(path: string, headers: Record<string, string> = {}) {
+function ask(path: string, headers: Record<string, string> = {}, settings: Env = env) {
   const request = new Request(`https://relay.example${path}`, {
     headers: { upgrade: "websocket", origin: ORIGIN, ...headers },
   });
-  return worker.fetch(request as Parameters<typeof worker.fetch>[0], env);
+  return worker.fetch(request as Parameters<typeof worker.fetch>[0], settings);
 }
+
+/** Asks for a socket with the given subprotocols. */
+const offer = (path: string, protocols: string, settings?: Env) =>
+  ask(`${path}/live?version=1`, { "sec-websocket-protocol": protocols }, settings);
 
 /** Opens a socket. `next()` gives each message, then the code of the close, in order. */
 async function connect(at: Room) {
-  const response = await ask(`${at.path}/live?version=1`);
+  const response = await offer(at.path, `checkin, ${at.trainer.token}`);
   expect(response.status).toBe(101);
   const socket = response.webSocket as WebSocket;
   const events: Event[] = [];
@@ -55,83 +61,118 @@ async function connect(at: Room) {
     const event = events.shift();
     return event ? Promise.resolve(event) : new Promise<Event>((resolve) => waiting.push(resolve));
   };
-  return { socket, next };
+  return { response, socket, next };
 }
 
 async function watching(at: Room) {
   const live = await connect(at);
-  live.socket.send(JSON.stringify({ token: at.trainer.token }));
   expect(await live.next()).toEqual({ type: "ready", now: expect.any(Number) });
   return live;
 }
 
-async function expectRefused(response: Response, code: ErrorCode) {
+async function expectRefused(response: Response, code: ErrorCode, status: number) {
   expect(response.webSocket).toBeNull();
+  expect(response.status).toBe(status);
   expect(await response.json()).toMatchObject({ relay: "checkin", code });
 }
 
+const openSockets = (at: Room) => runInDurableObject(at.stub, (_, state) => state.getWebSockets().length);
+
+/** The settings of the relay, with a list of the calls that reach an object. */
+function counted() {
+  const calls: string[] = [];
+  const watched = (stub: object) =>
+    new Proxy(stub, {
+      get(target, name) {
+        const method = Reflect.get(target, name);
+        return (...values: unknown[]) => {
+          calls.push(String(name));
+          return Reflect.apply(method, target, values);
+        };
+      },
+    });
+  const SESSIONS = {
+    idFromName: (name: string) => env.SESSIONS.idFromName(name),
+    get: (id: DurableObjectId) => watched(env.SESSIONS.get(id)),
+  } as unknown as Env["SESSIONS"];
+  return { calls, settings: { ...env, SESSIONS } };
+}
+
 describe("opening the socket", () => {
-  test("a socket gets nothing before its token", async () => {
+  test("the right token gets `ready`, and the reply does not hold the token", async () => {
     const now = Date.now();
     setClock(now);
     const at = await room();
     const live = await connect(at);
-    await joined(at);
-    live.socket.send(JSON.stringify({ token: at.trainer.token }));
     expect(await live.next()).toEqual({ type: "ready", now });
+    expect(live.response.headers.get("sec-websocket-protocol")).toBe("checkin");
+    expect(JSON.stringify([...live.response.headers])).not.toContain(at.trainer.token);
   });
 
-  test.each([
-    ["another token", () => JSON.stringify({ token: newToken() })],
-    ["a short token", () => JSON.stringify({ token: "short" })],
-    ["no token", () => "{}"],
-    ["null", () => "null"],
-    ["text that is not JSON", () => "{"],
-    ["bytes", () => new Uint8Array([1, 2, 3])],
-  ])("%s closes the socket", async (_, message) => {
+  test("sockets that send no token do not stay open", async () => {
+    const now = Date.now();
+    setClock(now);
     const at = await room();
-    const live = await connect(at);
-    live.socket.send(message());
-    expect(await live.next()).toEqual({ closed: 4401 });
+    const responses = [];
+    for (let count = 0; count < 50; count++) responses.push(await ask(`${at.path}/live?version=1`));
+    setClock(now + HOUR);
+    expect(await openSockets(at)).toBe(0);
+    for (const response of responses) await expectRefused(response, "unauthorised", 401);
   });
 
-  test("the token of a participant closes the socket", async () => {
+  test.each<[string, (token: string) => string]>([
+    ["the name alone", () => "checkin"],
+    ["the token alone", (token) => token],
+    ["the token first", (token) => `${token}, checkin`],
+    ["a third value", (token) => `checkin, ${token}, other`],
+    ["the name twice", () => "checkin, checkin"],
+    ["the token twice", (token) => `checkin, ${token}, ${token}`],
+    ["another name", (token) => `other, ${token}`],
+    ["a value that is not a token", () => "checkin, short"],
+  ])("%s is refused before the object", async (_, protocols) => {
+    const at = await room();
+    const { calls, settings } = counted();
+    await expectRefused(await offer(at.path, protocols(at.trainer.token), settings), "unauthorised", 401);
+    expect(calls).toEqual([]);
+  });
+
+  test("a wrong token opens no socket", async () => {
     const at = await room();
     const who = await joined(at);
-    const live = await connect(at);
-    live.socket.send(JSON.stringify({ token: who.token }));
-    expect(await live.next()).toEqual({ closed: 4401 });
+    for (const token of [newToken(), who.token]) {
+      const { calls, settings } = counted();
+      await expectRefused(await offer(at.path, `checkin, ${token}`, settings), "unauthorised", 401);
+      expect(calls).toEqual(["fetch"]);
+    }
+    expect(await openSockets(at)).toBe(0);
   });
 
-  test("a socket without a token for 5 s closes at the next message, and does not get it", async () => {
-    const now = Date.now();
-    setClock(now);
+  test("the right token calls the object once", async () => {
     const at = await room();
-    const live = await connect(at);
-    setClock(now + 5000);
-    await joined(at);
-    expect(await live.next()).toEqual({ closed: 4401 });
+    const { calls, settings } = counted();
+    expect((await offer(at.path, `checkin,${at.trainer.token}`, settings)).status).toBe(101);
+    expect(calls).toEqual(["fetch"]);
   });
 
   test("an origin that is not allowed is refused", async () => {
     const at = await room();
     const response = await ask(`${at.path}/live?version=1`, { origin: "https://evil.example" });
-    await expectRefused(response, "origin-refused");
+    await expectRefused(response, "origin-refused", 403);
   });
 
   test("the address holds the version", async () => {
     const at = await room();
-    await expectRefused(await ask(`${at.path}/live`), "bad-request");
-    await expectRefused(await ask(`${at.path}/live?version=2`), "version-mismatch");
+    await expectRefused(await ask(`${at.path}/live`), "bad-request", 400);
+    await expectRefused(await ask(`${at.path}/live?version=2`), "version-mismatch", 400);
   });
 
   test("a request that is not for a socket is refused", async () => {
     const at = await room();
-    await expectRefused(await ask(`${at.path}/live?version=1`, { upgrade: "" }), "bad-request");
+    await expectRefused(await ask(`${at.path}/live?version=1`, { upgrade: "" }), "bad-request", 400);
   });
 
   test("an unknown session has no socket", async () => {
-    await expectRefused(await ask(`/v1/sessions/${"A".repeat(22)}/live?version=1`), "not-found");
+    await expectRefused(await offer(`/v1/sessions/${"A".repeat(22)}`, `checkin, ${newToken()}`), "not-found", 404);
   });
 });
 
@@ -192,6 +233,17 @@ describe("messages", () => {
     expect(await live.next()).toMatchObject({ type: "state", state: { participantId: who.id } });
   });
 
+  test("a stray message does nothing", async () => {
+    const at = await room();
+    const live = await watching(at);
+    live.socket.send(JSON.stringify({ token: newToken() }));
+    live.socket.send(new Uint8Array([1, 2, 3]));
+    const who = await joined(at);
+    expect(await live.next()).toMatchObject({ type: "state", state: { participantId: who.id } });
+    live.socket.send("ping");
+    expect(await live.next()).toEqual({ text: "pong" });
+  });
+
   test("a ping gets its reply", async () => {
     const live = await watching(await room());
     live.socket.send("ping");
@@ -202,25 +254,19 @@ describe("messages", () => {
 describe("the end", () => {
   test("ending the session arrives, then the socket closes", async () => {
     const at = await room();
-    const [live, silent] = [await watching(at), await connect(at)];
+    const live = await watching(at);
     await call("DELETE", at.path, { token: at.trainer.token });
     expect(await live.next()).toEqual({ type: "ended" });
     expect(await live.next()).toEqual({ closed: 1000 });
-    expect(await silent.next()).toEqual({ closed: 1000 });
   });
 
-  test("sockets that closed before the end do not stop it", async () => {
-    const now = Date.now();
-    setClock(now);
+  test("a socket that closed before the end does not stop it", async () => {
     const at = await room();
-    const [gone, late, live] = [await watching(at), await connect(at), await watching(at)];
+    const [gone, live] = [await watching(at), await watching(at)];
     gone.socket.close(1000);
-    setClock(now + 5000);
-    await joined(at);
     await joined(at);
     expectOk(await call("DELETE", at.path, { token: at.trainer.token }));
-    expect(await late.next()).toEqual({ closed: 4401 });
-    for (const type of ["state", "state", "ended"]) expect(await live.next()).toMatchObject({ type });
+    for (const type of ["state", "ended"]) expect(await live.next()).toMatchObject({ type });
   });
 
   test("the expiry keeps its time, and arrives", async () => {
@@ -239,13 +285,13 @@ describe("the end", () => {
 });
 
 describe("after the object slept", () => {
-  test("a socket still has its rights, and one without a token still has none", async () => {
+  test("a socket still gets each change and the reply to a ping", async () => {
     const at = await room();
-    const [live, silent] = [await watching(at), await connect(at)];
+    const live = await watching(at);
     await evictDurableObject(at.stub);
     const who = await joined(at);
     expect(await live.next()).toMatchObject({ type: "state", state: { participantId: who.id } });
-    silent.socket.send(JSON.stringify({ token: at.trainer.token }));
-    expect(await silent.next()).toMatchObject({ type: "ready" });
+    live.socket.send("ping");
+    expect(await live.next()).toEqual({ text: "pong" });
   });
 });

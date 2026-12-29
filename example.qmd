@@ -24,6 +24,13 @@ extensions:
 
 :::
 
+## Trainer page
+
+The trainer starts a session here, and participants who open the join link see this part too.
+
+::: {.checkin-trainer}
+:::
+
 ## Next steps
 
 To use this document, set `relay` to the address of your relay, and set the `privacy` options.

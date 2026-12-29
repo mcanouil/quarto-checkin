@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { type Browser, expect, type Locator, type Page, test } from "@playwright/test";
 import jsQR from "jsqr";
+import { newToken } from "../../src/shared/crypto";
 import { LIMITS, type ParticipantState } from "../../src/shared/protocol";
 import { checkControls } from "./checks";
 import { later } from "./helpers";
@@ -327,6 +328,49 @@ test("without the socket, the page says that it is not live", async ({ page }) =
   await openSessionWithoutSocket(page);
 });
 
+/** Records when the page asks for a socket, on its own clock. `none` leaves out the subprotocols. */
+function watchSockets(page: Page, offer: "as they are" | "none") {
+  return page.addInitScript((offer) => {
+    const attempts: number[] = [];
+    Object.assign(window, { attempts });
+    window.WebSocket = new Proxy(WebSocket, {
+      construct(Real, [url, protocols]: [string, string[]]) {
+        attempts.push(Date.now());
+        return offer === "none" ? new Real(url) : new Real(url, protocols);
+      },
+    });
+  }, offer);
+}
+
+async function expectAttempts10SecondsApart(page: Page) {
+  const attempts = () => page.evaluate(() => (window as unknown as { attempts: number[] }).attempts);
+  await later(page, 5000, async () => (await attempts()).length).toBeGreaterThan(2);
+  const times = await attempts();
+  for (const [index, time] of times.slice(1).entries()) {
+    expect(time - times[index]!).toBeGreaterThanOrEqual(10_000);
+  }
+}
+
+test("the relay refuses a page from before the subprotocol, and that page still works", async ({ page }) => {
+  await watchSockets(page, "none");
+  await page.clock.install();
+  const session = await newLinkedSession();
+  await page.goto(session.trainerLink("/trainer.html"));
+  await expect(page.getByText("Not live, updated every 10 seconds", { exact: true })).toBeVisible();
+  await session.add({ name: "Ada" });
+  await later(page, 5000, () => rows(page).count()).toBe(1);
+  await expectAttempts10SecondsApart(page);
+});
+
+test("a page with a wrong token says that it is offline, and waits 10 seconds before it tries again", async ({ page }) => {
+  await watchSockets(page, "as they are");
+  await page.clock.install();
+  const session = await newLinkedSession(newToken());
+  await page.goto(session.trainerLink("/trainer.html"));
+  await expect(page.getByText("Offline", { exact: true })).toBeVisible();
+  await expectAttempts10SecondsApart(page);
+});
+
 test("HTML in a name or a message shows as text", async ({ page }) => {
   const session = await openSession(page);
   await session.add({ name: "<img src=x onerror=alert(1)>", help: help(1), messages: [message("<b>bold</b>")] });
@@ -640,4 +684,23 @@ test("names keep their capitals", async ({ page }) => {
   await page.addStyleTag({ content: "th { text-transform: uppercase; }" });
   await session.add({ name: "McAda" });
   await expect(names(page)).toHaveCSS("text-transform", "none");
+});
+
+test("in a single document, a participant who opens the join link joins and appears on the trainer page", async ({
+  page,
+  browser,
+}) => {
+  const { joinLink } = await startWithForm(page, "/single/example.html");
+  expect(joinLink).toMatch(/\/single\/example\.html#checkin=[\w-]{22}$/);
+  // Without a join link, the trainer has no participant panel.
+  await expect(page.locator(".checkin-launcher")).toHaveCount(0);
+
+  const ada = await participant(browser, joinLink, "Ada");
+  await expect(names(page)).toHaveText(["Ada"]);
+
+  // The mark of the join link brings the panel back without the link.
+  await ada.page.reload();
+  await expect(ada.page.locator(".checkin-launcher")).toBeVisible();
+  await expect(ada.page.locator(".checkin-trainer")).toBeVisible();
+  await ada.context.close();
 });
