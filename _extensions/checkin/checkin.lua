@@ -21,11 +21,21 @@ local check = load_module("_vendor/quarto-lua-modules/schema-check.lua")
 --- Warns about unknown options and wrong types.
 local checker = check.new(schema, EXTENSION_NAME)
 
+--- The text of the panel that has a `trainer-` key.
+--- Any other `trainer-` key goes only to a page with the page of the trainer.
+local PANEL_TRAINER_TEXT = {
+	["trainer-column-change"] = true,
+	["trainer-not-shared"] = true,
+	["trainer-of"] = true,
+	["trainer-quiet"] = true,
+}
+
 --- Read the interface text: English, then the language of the document,
 --- then the `language` keys of the project, the folder and the document.
 --- @param meta table Document metadata
+--- @param trainer boolean Whether the page has the page of the trainer
 --- @return table<string, string> Keys without the `checkin-` prefix
-local function interface_text(meta)
+local function interface_text(meta, trainer)
 	local lang = meta.lang and pandoc.utils.stringify(meta.lang) or "en"
 	local names = { "_language.yml", "_language-" .. (lang:match("^%a+") or "en"):lower() .. ".yml" }
 	local sources = {}
@@ -43,7 +53,7 @@ local function interface_text(meta)
 	for _, source in ipairs(sources) do
 		for key, value in pairs(source) do
 			local short = key:match("^checkin%-(.+)$")
-			if short then
+			if short and (trainer or PANEL_TRAINER_TEXT[short] or not short:match("^trainer%-")) then
 				-- `stringify` refuses the `Doc` values of the resolved table.
 				result[short] = pandoc.utils.type(value) == "Doc" and tostring(value) or pandoc.utils.stringify(value)
 			end
@@ -113,10 +123,23 @@ local function is_page()
 	return true
 end
 
+--- @param doc pandoc.Pandoc
+--- @return boolean Whether the document has the page of the trainer
+local function has_trainer(doc)
+	local found = false
+	doc:walk({
+		Div = function(div)
+			found = found or is_trainer(div)
+		end,
+	})
+	return found
+end
+
 --- Checks the options and adds the browser code to the page.
 --- @param meta table Document metadata
+--- @param trainer boolean Whether the page has the page of the trainer
 --- @return boolean Whether the page got the browser code
-local function setup(meta)
+local function setup(meta, trainer)
 	if not is_page() then
 		return false
 	end
@@ -136,7 +159,7 @@ local function setup(meta)
 	end
 
 	cfg.root = site_root()
-	cfg.text = interface_text(meta)
+	cfg.text = interface_text(meta, trainer)
 	-- `<` is escaped so that no value can close the script element.
 	local json = quarto.json.encode(cfg):gsub("<", "\\u003c")
 	quarto.doc.include_text("in-header", '<script type="application/json" id="checkin-config">' .. json .. "</script>")
@@ -155,7 +178,8 @@ end
 --- @param doc pandoc.Pandoc
 --- @return pandoc.Pandoc
 local function run(doc)
-	if not setup(doc.meta) then
+	local trainer = has_trainer(doc)
+	if not setup(doc.meta, trainer) then
 		-- Nothing can fill the page of the trainer here.
 		return doc:walk({
 			Div = function(div)
@@ -163,13 +187,7 @@ local function run(doc)
 			end,
 		})
 	end
-	local trainer = false
-	local result = doc:walk({
-		Div = function(div)
-			trainer = trainer or is_trainer(div)
-			return check_list(div)
-		end,
-	})
+	local result = doc:walk({ Div = check_list })
 	if trainer then
 		quarto.doc.add_html_dependency({ name = "checkin-trainer", scripts = { "checkin-trainer.js" } })
 	end
