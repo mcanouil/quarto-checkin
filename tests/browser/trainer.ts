@@ -62,12 +62,11 @@ export async function newSession() {
   };
 }
 
-/** A session whose trainer link a page can open, with participants who have no page. */
-export async function newLinkedSession() {
+/** A session whose trainer link a page can open, with participants who have no page. A page derives its own token. */
+export async function newLinkedSession(token?: string) {
   const { id: sessionId, keys, publicKey } = await newPerson();
   const scalar = await exportPrivate(keys.privateKey);
-  const token = await trainerToken(scalar, sessionId);
-  await startSession(RELAY, ownerSecret(), publicKey, token);
+  await startSession(RELAY, ownerSecret(), publicKey, token ?? (await trainerToken(scalar, sessionId)));
 
   return {
     trainerLink: (path: string) => `${path}#checkin-trainer=${sessionId}.${scalar}`,

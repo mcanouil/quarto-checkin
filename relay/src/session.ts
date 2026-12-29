@@ -1,15 +1,15 @@
 // One Durable Object for each session. It checks the rights, then uses the store.
 import { DurableObject } from "cloudflare:workers";
-import { hashToken } from "../../src/shared/crypto";
-import type { Envelope, ErrorCode, LiveMessage, StoredState } from "../../src/shared/protocol";
+import { type Envelope, type ErrorCode, LIVE_PROTOCOL, type LiveMessage, type StoredState } from "../../src/shared/protocol";
 import { Refusal, sameHash, SessionStore, unauthorised } from "./store";
 
 /** A token, or its hash, in base64url without padding. */
 export const TOKEN = /^[\w-]{43}$/;
 
-const TOKEN_WAIT = 5000;
+/** The header that carries the hash of the token from the Worker to the object. */
+export const TOKEN_HASH = "x-checkin-token-hash";
+
 const CLOSED_NORMALLY = 1000;
-const CLOSED_UNAUTHORISED = 4401;
 
 export interface Env {
   SESSIONS: DurableObjectNamespace<Session>;
@@ -34,22 +34,6 @@ export async function attempt<T>(work: () => T | Promise<T>): Promise<Result<T>>
   }
 }
 
-/** What a socket keeps while the object sleeps. */
-interface Attachment {
-  authorised: boolean;
-  connectedAt: number;
-}
-
-function readToken(message: string | ArrayBuffer): string | null {
-  if (typeof message !== "string") return null;
-  try {
-    const token: unknown = JSON.parse(message)?.token;
-    return typeof token === "string" && TOKEN.test(token) ? token : null;
-  } catch {
-    return null;
-  }
-}
-
 export class Session extends DurableObject<Env> {
   readonly #store = new SessionStore(this.ctx.storage, () => Date.now());
 
@@ -59,24 +43,20 @@ export class Session extends DurableObject<Env> {
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
 
-  /** Opens the socket of the trainer page. The Worker has checked the request. */
-  override fetch(): Response {
-    const { 0: client, 1: server } = new WebSocketPair();
-    this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({ authorised: false, connectedAt: Date.now() } satisfies Attachment);
-    return new Response(null, { status: 101, webSocket: client });
-  }
-
-  override async webSocketMessage(socket: WebSocket, message: string | ArrayBuffer): Promise<void> {
-    const attachment: Attachment = socket.deserializeAttachment();
-    if (attachment.authorised) return;
-    const token = readToken(message);
-    if (token === null || !this.#store.isTrainer(await hashToken(token))) {
-      socket.close(CLOSED_UNAUTHORISED, "The token is missing or wrong.");
-      return;
-    }
-    socket.serializeAttachment({ ...attachment, authorised: true } satisfies Attachment);
-    this.#push(socket, { type: "ready", now: Date.now() });
+  /** Opens the socket of the trainer page, or answers with the refusal as a `Result`. */
+  override async fetch(request: Request): Promise<Response> {
+    const result = await attempt(() => {
+      this.#openForTrainer(request.headers.get(TOKEN_HASH) ?? "");
+      const { 0: client, 1: server } = new WebSocketPair();
+      this.ctx.acceptWebSocket(server);
+      this.#push(server, { type: "ready", now: Date.now() });
+      return new Response(null, {
+        status: 101,
+        webSocket: client,
+        headers: { "sec-websocket-protocol": LIVE_PROTOCOL },
+      });
+    });
+    return "value" in result ? result.value : Response.json(result);
   }
 
   create(a: { publicKey: string; trainerTokenHash: string; expiresAt: number }): Promise<Result<void>> {
@@ -170,13 +150,7 @@ export class Session extends DurableObject<Env> {
   }
 
   #broadcast(message: LiveMessage): void {
-    // The one alarm of the object belongs to the expiry, so a late socket closes here and not on time.
-    const latest = Date.now() - TOKEN_WAIT;
-    for (const socket of this.ctx.getWebSockets()) {
-      const { authorised, connectedAt }: Attachment = socket.deserializeAttachment();
-      if (authorised) this.#push(socket, message);
-      else if (connectedAt <= latest) socket.close(CLOSED_UNAUTHORISED, "The token did not arrive in time.");
-    }
+    for (const socket of this.ctx.getWebSockets()) this.#push(socket, message);
   }
 
   #push(socket: WebSocket, message: LiveMessage): void {
