@@ -159,7 +159,8 @@ function gcm(
 
 /** The length of each ciphertext that `seal` can make, as text. The relay accepts no other. */
 export const CIPHERTEXT_LENGTHS: readonly number[] = LIMITS.buckets.map(
-  (bucket) => toText(new Uint8Array(bucket + TAG_BYTES)).length,
+  // base64url without padding has 4 characters for each 3 bytes, rounded up.
+  (bucket) => Math.ceil(((bucket + TAG_BYTES) * 4) / 3),
 );
 
 /** Writes the length and the content, then zeros up to the next bucket. */

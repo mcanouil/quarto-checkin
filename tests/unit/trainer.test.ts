@@ -65,6 +65,12 @@ function linkOf(trainerLink: string): NonNullable<Link> & { kind: "trainer" } {
 const names = (trainer: Trainer) => trainer.view.people.map(({ name }) => name).sort();
 const personOf = (trainer: Trainer, { id }: { id: string }) => trainer.view.people.find((one) => one.id === id)!;
 
+/** Puts a state that cannot be read in the place of the one that the relay holds. */
+function spoil({ id }: FakePerson) {
+  const row = relay.rows.get(id)!;
+  relay.rows.set(id, { ...row, envelope: { ...row.envelope, seq: row.envelope.seq + 1, nonce: "AAAAAAAAAAAAAAAA" } });
+}
+
 /** Whether the browser still holds a key. */
 const holdsKey = () => [...browser.records.values()].some((value) => privateKeys(value).length > 0);
 
@@ -312,8 +318,7 @@ describe("the people", () => {
     const { trainer } = await started();
     const ada = await FakePerson.join(relay, "Ada");
     const bob = await FakePerson.join(relay, "Bob");
-    const { envelope, ...row } = relay.rows.get(bob.id)!;
-    relay.rows.set(bob.id, { ...row, envelope: { ...envelope, nonce: "AAAAAAAAAAAAAAAA" } });
+    spoil(bob);
     const reloaded = await open(null);
     expect(reloaded.view.unreadable).toBe(1);
     expect(names(reloaded)).toEqual(["Ada"]);
@@ -592,12 +597,6 @@ describe("the trainer's other rights", () => {
     expect([...relay.blocked]).toEqual([ada.id]);
   });
 
-  /** Puts a state that cannot be read in the place of the one that the relay holds. */
-  function spoil({ id }: FakePerson) {
-    const row = relay.rows.get(id)!;
-    relay.rows.set(id, { ...row, envelope: { ...row.envelope, seq: row.envelope.seq + 1, nonce: "AAAAAAAAAAAAAAAA" } });
-  }
-
   async function unlisted(...names: string[]) {
     await started();
     const people: FakePerson[] = [];
@@ -616,6 +615,28 @@ describe("the trainer's other rights", () => {
     expect(trainer.view).toMatchObject({ unreadable: 0, unlisted: 0 });
     expect(names(trainer)).toEqual(["Ada"]);
     expect([...relay.blocked].sort()).toEqual([one!.id, two!.id].sort());
+  });
+
+  test("changes the view once for the whole removal", async () => {
+    await unlisted("One", "Two", "Three");
+    const trainer = await open();
+    const seen: number[] = [];
+    trainer.onChange((view) => seen.push(view.unlisted));
+    await trainer.removeUnlisted();
+    await settle();
+    expect(seen).toEqual([0]);
+  });
+
+  test("keeps those that the relay did not remove, and counts them", async () => {
+    const [one, two] = await unlisted("One", "Two");
+    const trainer = await open();
+    relay.stuck.add(two!.id);
+    const seen: number[] = [];
+    trainer.onChange((view) => seen.push(view.unlisted));
+    expect(await trainer.removeUnlisted()).toMatchObject({ removed: 1, failure: { code: "offline" } });
+    await settle();
+    expect(seen).toEqual([1]);
+    expect([...relay.blocked]).toEqual([one!.id]);
   });
 
   test("keeps a person who is in the list, although the latest state cannot be read", async () => {

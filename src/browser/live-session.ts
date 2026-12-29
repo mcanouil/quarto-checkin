@@ -321,11 +321,6 @@ export function followSession(a: {
   /** Those whose state this browser never read. They are not in the list, so nothing else can remove them. */
   const unlisted = () => [...rows].flatMap(([id, row]) => (row.unreadable && !row.state ? [id] : []));
 
-  async function remove(id: string): Promise<void> {
-    await ask(() => relay.removeParticipant(sessionId, id, token));
-    await enqueue(() => void rows.delete(id));
-  }
-
   return {
     sessionId,
     now,
@@ -378,14 +373,26 @@ export function followSession(a: {
       if (failure) throw failure.reason;
     },
 
-    remove,
+    async remove(id: string): Promise<void> {
+      await ask(() => relay.removeParticipant(sessionId, id, token));
+      await enqueue(() => void rows.delete(id));
+    },
 
     /** Gives how many the relay removed, also when it did not remove all of them. */
     async removeUnlisted(): Promise<{ removed: number; failure?: unknown }> {
-      const results = await Promise.allSettled(unlisted().map(remove));
-      const removed = results.filter((result) => result.status === "fulfilled").length;
-      const failed = results.find((result) => result.status === "rejected");
-      return failed ? { removed, failure: failed.reason } : { removed };
+      let outcome: { removed: number; failure?: unknown } = { removed: 0 };
+      // One step of the queue: the notices of the relay wait behind it, so the view changes once.
+      await enqueue(async () => {
+        const ids = unlisted();
+        const results = await Promise.allSettled(
+          ids.map((id) => ask(() => relay.removeParticipant(sessionId, id, token))),
+        );
+        const gone = ids.filter((_, index) => results[index]!.status === "fulfilled");
+        for (const id of gone) rows.delete(id);
+        const failed = results.find((result) => result.status === "rejected");
+        outcome = { removed: gone.length, ...(failed && { failure: failed.reason }) };
+      });
+      return outcome;
     },
 
     async setJoining(open: boolean): Promise<void> {
