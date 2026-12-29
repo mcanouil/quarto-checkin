@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { refuseStorage } from "./helpers";
 import { bundle } from "./bundle";
+import type { Store } from "../../src/browser/store";
 
 type Modules = typeof import("../../src/browser/store") & typeof import("../../src/shared/crypto");
 type TestWindow = Window & { checkinTest: Modules; changes: number };
@@ -30,6 +31,28 @@ test("a value is kept, changed and deleted", async ({ page }) => {
     ];
   });
   expect(values).toEqual([true, "undefined", "undefined!", "undefined!", true, true]);
+});
+
+test("reading creates no database, and the first stored value does", async ({ context }) => {
+  const [page, other] = [await context.newPage(), await context.newPage()];
+  for (const tab of [page, other]) await visit(tab);
+  const names = () => page.evaluate(async () => (await indexedDB.databases()).map(({ name }) => name));
+
+  const nothing = await page.evaluate(async () => {
+    const target = window as unknown as TestWindow & { store: Store };
+    target.store = (await target.checkinTest.openStore("a"))!;
+    return [await target.store.get("name"), await target.store.update("name", () => undefined)];
+  });
+  expect(nothing).toEqual([undefined, undefined]);
+  expect(await names()).toEqual([]);
+
+  await other.evaluate(async () => {
+    const store = (await (window as unknown as TestWindow).checkinTest.openStore("a"))!;
+    await store.update("name", () => "Ada");
+  });
+  expect(await names()).toEqual(["checkin:a"]);
+  // The tab that found no database reads the one that the other tab created.
+  expect(await page.evaluate(() => (window as unknown as { store: Store }).store.get("name"))).toBe("Ada");
 });
 
 test("two stores share nothing", async ({ page }) => {

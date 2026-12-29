@@ -44,8 +44,11 @@ export interface Trainer {
   onChange(listener: (view: TrainerView) => void): () => void;
   /** The time on the clock of the relay, for the times of the view. */
   now(): number;
-  /** Without a secret, it uses the one that this browser keeps. The trainer link is never available again. */
-  start(ownerSecret?: string): Promise<{ joinLink: string; trainerLink: string }>;
+  /**
+   * Without a secret, it uses the one that this browser keeps. `keep` stores a typed one for the next session.
+   * The trainer link is never available again.
+   */
+  start(ownerSecret?: string, keep?: boolean): Promise<{ joinLink: string; trainerLink: string }>;
   joinLink(): string;
   markSeen(personId: string): Promise<void>;
   markDone(personId: string): Promise<void>;
@@ -188,7 +191,7 @@ export async function startTrainer(a: {
 
   // The actions.
 
-  async function start(typed: string | undefined): ReturnType<Trainer["start"]> {
+  async function start(typed: string | undefined, keep: boolean): ReturnType<Trainer["start"]> {
     if ((await store.get(RECORD)) !== undefined) throw new Error("End the current session first.");
     const kept = await store.get<string>(SECRET);
     const secret = typed?.trim() || kept;
@@ -221,8 +224,10 @@ export async function startTrainer(a: {
     }
     // Not awaited: in Firefox, it waits for the answer of the person.
     void store.persist();
-    await store.update<string>(SECRET, () => secret);
-    secretKept = true;
+    if (keep) {
+      await store.update<string>(SECRET, () => secret);
+      secretKept = true;
+    }
     await follow(keys);
     return { joinLink: joinLinkOf(sessionId), trainerLink: trainerLinkOf(sessionId, scalar) };
   }
@@ -253,8 +258,8 @@ export async function startTrainer(a: {
 
     now: () => active?.now() ?? clock.now(),
 
-    start(ownerSecret) {
-      starting ??= start(ownerSecret).finally(() => {
+    start(ownerSecret, keep = false) {
+      starting ??= start(ownerSecret, keep).finally(() => {
         starting = null;
       });
       return starting;

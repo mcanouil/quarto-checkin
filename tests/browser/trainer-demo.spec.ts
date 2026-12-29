@@ -11,7 +11,11 @@ const people = (page: Page) => page.getByRole("table").getByRole("rowheader");
 
 async function start(page: Page, key = "demo") {
   await page.goto(DEMO);
-  await page.getByLabel("Owner secret").fill(key);
+  await startAgain(page, key);
+}
+
+async function startAgain(page: Page, key = "demo") {
+  await page.getByLabel("Owner secret", { exact: true }).fill(key);
   await button(page, "Start session").click();
 }
 
@@ -68,7 +72,7 @@ test("the end of the session deletes everybody, and a new one can start", async 
   await button(page, "End session").click();
   await button(page, "Yes, end the session").click();
   await expect(page.getByText(/^The session is over/)).toBeVisible();
-  await button(page, "Start session").click();
+  await startAgain(page);
   await expect(people(page)).toHaveCount(5);
 });
 
@@ -93,9 +97,7 @@ test("the real session of the same website stays", async ({ page }) => {
 test("the demonstration in another tab does not end this one", async ({ page, context }) => {
   await openDemo(page);
   const other = await context.newPage();
-  await other.goto(DEMO);
-  // The browser keeps the key, so there is none to type.
-  await button(other, "Start session").click();
+  await start(other);
   await expect(people(other)).toHaveCount(5);
   // Time for a message of the other tab to arrive.
   await page.waitForTimeout(500);

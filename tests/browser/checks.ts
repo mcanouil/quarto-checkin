@@ -40,10 +40,12 @@ export async function checkControls(page: Page, scope: Locator, browserName: str
   expect(controls.length).toBeGreaterThan(0);
   const names: string[] = [];
   for (const [index, control] of controls.entries()) {
-    const { name, bordered, unavailable } = await control.evaluate((element, index) => {
+    const { name, bordered, box, unavailable } = await control.evaluate((element, index) => {
       element.setAttribute("data-check", String(index));
       return {
         name: `${element.tagName.toLowerCase()} "${element.textContent?.trim() || element.getAttribute("aria-label") || element.getAttribute("name") || ""}"`,
+        // The browser draws it, without text.
+        box: element.matches("[type=checkbox], [type=radio]"),
         bordered: !element.matches("summary, .checkin-quiet, [type=checkbox], [type=radio]"),
         unavailable: element.getAttribute("aria-disabled") === "true",
       };
@@ -51,7 +53,7 @@ export async function checkControls(page: Page, scope: Locator, browserName: str
     names.push(name);
     const readable = async (state: string) => {
       const { text, border } = await contrastOf(control);
-      expect.soft(text, `text of ${name}, ${state}`).toBeGreaterThanOrEqual(4.5);
+      if (!box) expect.soft(text, `text of ${name}, ${state}`).toBeGreaterThanOrEqual(4.5);
       if (bordered) expect.soft(border, `border of ${name}, ${state}`).toBeGreaterThanOrEqual(3);
     };
 

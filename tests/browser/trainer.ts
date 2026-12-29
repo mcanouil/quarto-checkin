@@ -71,6 +71,7 @@ export async function newLinkedSession() {
 
   return {
     trainerLink: (path: string) => `${path}#checkin-trainer=${sessionId}.${scalar}`,
+    end: () => relay.endSession(sessionId, token),
 
     /**
      * What anyone with the join link can send from a script: a join that the relay accepts, with a state that the

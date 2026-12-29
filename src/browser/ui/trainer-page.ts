@@ -200,7 +200,16 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
     secretError.textContent = "";
     secret.removeAttribute("aria-invalid");
   });
-  const secretField = h("div", {}, h("label", { class: "checkin-field" }, t("trainer-secret"), secret), secretError);
+  const keepText = h("p", { id: "checkin-keep-secret" }, t("trainer-keep-secret-text"));
+  const keep = h("input", { type: "checkbox", "aria-describedby": keepText.id });
+  const secretField = h(
+    "div",
+    {},
+    h("label", { class: "checkin-field" }, t("trainer-secret"), secret),
+    secretError,
+    h("label", { class: "checkin-check" }, keep, t("trainer-keep-secret")),
+    keepText,
+  );
   const overText = h("p", { class: "checkin-state" }, t("trainer-over"));
   const startButton = submitButton(t("trainer-start"), "main");
   const startForm = h("form", { novalidate: "" }, secretField, startButton);
@@ -217,8 +226,9 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
       return;
     }
     void attempt(startError, async () => {
-      const links = await trainer.start(typed);
+      const links = await trainer.start(typed, keep.checked);
       secret.value = "";
+      keep.checked = false;
       trainerLink = links.trainerLink;
       render();
     });

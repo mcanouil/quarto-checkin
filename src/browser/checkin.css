@@ -179,6 +179,22 @@
   font-weight: 600;
 }
 
+/* The box stays on the first line of a long label. */
+.checkin-check {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.5rem;
+  align-items: baseline;
+  max-width: 32rem;
+  min-height: 24px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.checkin-check + p {
+  max-width: 32rem;
+}
+
 .checkin-ui :is(input[type="text"], input[type="password"], textarea, select) {
   box-sizing: border-box;
   border: 1px solid var(--checkin-edge);

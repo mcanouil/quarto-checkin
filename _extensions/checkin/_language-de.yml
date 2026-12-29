@@ -100,6 +100,8 @@ checkin-notice-automated: "Keine automatisierte Entscheidung wird über Sie getr
 checkin-notice-policy: "Datenschutzerklärung"
 checkin-trainer-secret: "Geheimnis des Eigentümers"
 checkin-trainer-secret-empty: "Geben Sie das Geheimnis des Eigentümers ein."
+checkin-trainer-keep-secret: "Geheimnis des Eigentümers in diesem Browser behalten"
+checkin-trainer-keep-secret-text: "Die nächste Sitzung startet dann ohne Eingabe. Es bleibt hier unverschlüsselt, auch nach dem Ende der Sitzung. Kreuzen Sie dies auf einem gemeinsam genutzten Computer nicht an. Für die Rückkehr zu einer laufenden Sitzung brauchen Sie es nicht: Öffnen Sie diese Seite in diesem Browser oder den Trainer-Link in einem anderen."
 checkin-trainer-start: "Sitzung starten"
 checkin-trainer-forget: "Geheimnis in diesem Browser vergessen"
 checkin-trainer-secret-text: "Dieser Browser behält es für die nächste Sitzung."

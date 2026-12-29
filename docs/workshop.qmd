@@ -44,8 +44,13 @@ Select "Show the join link" first, then project: that view shows only the QR cod
 Stop projecting before you close it.
 :::
 
-The browser keeps the owner secret, so the next session needs one click.
+The browser does not keep the owner secret, so you type it again for the next session.
+To keep it, tick "Keep the owner secret on this browser" before you select "Start session".
+The browser then stores it unencrypted, also after the session ends, so do not do this on a shared computer.
 To remove it, select "Session", then "Forget the owner secret on this browser".
+
+You do not need the owner secret to return to a running session.
+Open the trainer page in the same browser, or open the trainer link.
 
 ## During the workshop
 
