@@ -1,14 +1,15 @@
 // The entry point of the relay: it checks the origin, the version and the form of a request,
 // then calls the object of the session.
-import { hashToken, idOf } from "../../src/shared/crypto";
+import { CIPHERTEXT_LENGTHS, hashToken, idOf } from "../../src/shared/crypto";
 import {
   type Envelope,
   type ErrorCode,
   LIMITS,
+  LIVE_PROTOCOL,
   PROTOCOL_VERSION,
   type RelayError,
 } from "../../src/shared/protocol";
-import { attempt, type Env, type Result, type Session, TOKEN } from "./session";
+import { attempt, type Env, type Result, type Session, TOKEN, TOKEN_HASH } from "./session";
 import { Refusal, sameHash, unauthorised } from "./store";
 
 export { Session } from "./session";
@@ -70,6 +71,14 @@ function tokenHash(request: Request): Promise<string> {
   return hashToken(token);
 }
 
+/** Reads the token that a page offers as a subprotocol, because it cannot set a header on a socket. */
+function liveTokenHash(request: Request): Promise<string> {
+  const offered = (request.headers.get("sec-websocket-protocol") ?? "").split(",").map((value) => value.trim());
+  const [name, token = ""] = offered;
+  if (offered.length !== 2 || name !== LIVE_PROTOCOL || !TOKEN.test(token)) throw unauthorised();
+  return hashToken(token);
+}
+
 /** Reads no more than the limit, whatever length the request declares. */
 async function readBody(request: Request): Promise<Record<string, unknown>> {
   const chunks: Uint8Array<ArrayBuffer>[] = [];
@@ -105,7 +114,8 @@ async function readEnvelope(request: Request, expected: string): Promise<Envelop
     !Number.isSafeInteger(seq) ||
     (seq as number) < 0 ||
     !matches(nonce, NONCE) ||
-    !matches(ciphertext, CONTENT)
+    !matches(ciphertext, CONTENT) ||
+    !CIPHERTEXT_LENGTHS.includes(ciphertext.length)
   ) {
     throw badRequest("The envelope is malformed, or it is for another participant.");
   }
@@ -185,8 +195,9 @@ async function route(request: Request, env: Env): Promise<unknown> {
     if (request.headers.get("upgrade")?.toLowerCase() !== "websocket") {
       throw badRequest("This address answers to a WebSocket only.");
     }
-    valueOf(await target.info());
-    return target.fetch(request);
+    const headers = { upgrade: "websocket", [TOKEN_HASH]: await liveTokenHash(request) };
+    const response = await target.fetch(request.url, { headers });
+    return response.webSocket ? response : valueOf(await response.json<Result<never>>());
   }
 
   if (group === "participants" && matches(participantId, ID)) {

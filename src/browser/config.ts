@@ -4,6 +4,8 @@ export interface CheckinConfig {
   relay: string;
   /** The relative path from the page to the root of the site, ending in `/`. */
   root: string;
+  /** Set for a document that is not part of a project: it is then the only page. */
+  standalone?: boolean;
   expiresAfter: number;
   privacy: {
     controller: string;

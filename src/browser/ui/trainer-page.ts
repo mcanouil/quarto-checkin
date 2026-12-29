@@ -182,6 +182,10 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
         return !group.hidden;
       },
       reset: () => show(false),
+      /** For a label that holds a number. */
+      set label(text: string) {
+        setText(ask, text);
+      },
     };
   }
 
@@ -256,8 +260,20 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
   );
   const offline = note("offline", t("trainer-offline"));
   offline.classList.add("checkin-error");
-  const unreadableText = h("span");
-  const unreadable = note("warning", unreadableText);
+  const unreadableText = h("span", { id: "checkin-unreadable" });
+  const removeUnlisted = confirmed(
+    "",
+    t("trainer-remove-yes"),
+    t("cancel"),
+    () =>
+      void attempt(listError, async () => {
+        const { removed, failure } = await trainer.removeUnlisted();
+        if (removed > 0) sessionPanel.announce(t("trainer-removed", { count: String(removed) }));
+        if (failure) throw failure;
+      }),
+    { describedBy: unreadableText.id },
+  );
+  const unreadable = note("warning", unreadableText, h("div", {}, removeUnlisted.element));
 
   // The session panel.
 
@@ -551,6 +567,9 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
     showEndTitle();
     unreadable.hidden = view.unreadable === 0;
     setText(unreadableText, t("trainer-unreadable", { count: String(view.unreadable) }));
+    removeUnlisted.element.hidden = view.unlisted === 0;
+    if (view.unlisted === 0) removeUnlisted.reset();
+    else removeUnlisted.label = t("trainer-remove-unreadable", { count: String(view.unlisted) });
 
     ownNote.hidden = trainerLink === null;
     // The field is not left in the page, so that a hidden link cannot be read from it.

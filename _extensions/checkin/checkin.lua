@@ -71,6 +71,20 @@ local function site_root()
 	return (offset:gsub("/*$", "/"))
 end
 
+--- Quarto gives the folder of a single document as the project directory, and the
+--- same offset as for a home page. Only a project has a configuration file.
+--- @return boolean Whether the document is not part of a project
+local function is_standalone()
+	for _, name in ipairs({ "_quarto.yml", "_quarto.yaml" }) do
+		local file = io.open(pandoc.path.join({ quarto.project.directory or ".", name }), "r")
+		if file then
+			file:close()
+			return false
+		end
+	end
+	return true
+end
+
 --- @param inlines pandoc.Inlines The text of one item
 --- @return pandoc.Inlines The text as the label of a checkbox
 local function checkbox(inlines)
@@ -159,6 +173,8 @@ local function setup(meta, trainer)
 	end
 
 	cfg.root = site_root()
+	-- Absent in a project, so that its pages hold no new key.
+	cfg.standalone = is_standalone() or nil
 	cfg.text = interface_text(meta, trainer)
 	-- `<` is escaped so that no value can close the script element.
 	local json = quarto.json.encode(cfg):gsub("<", "\\u003c")

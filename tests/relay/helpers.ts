@@ -4,7 +4,7 @@ import { runInDurableObject } from "cloudflare:test";
 import { expect, vi } from "vitest";
 import worker from "../../relay/src/index";
 import type { Env } from "../../relay/src/session";
-import { hashToken, newIdentity, newToken } from "../../src/shared/crypto";
+import { CIPHERTEXT_LENGTHS, hashToken, newIdentity, newToken } from "../../src/shared/crypto";
 import { type Envelope, type ErrorCode, PROTOCOL_VERSION } from "../../src/shared/protocol";
 
 export const HOUR = 3_600_000;
@@ -62,7 +62,10 @@ export async function room(expiresAfter = 72) {
 
 export type Room = Awaited<ReturnType<typeof room>>;
 
-export function envelope(participantId: string, publicKey: string, seq: number, ciphertext = "c2VhbGVk"): Envelope {
+/** Of the shortest length that the extension makes. */
+const SEALED = "A".repeat(CIPHERTEXT_LENGTHS[0]!);
+
+export function envelope(participantId: string, publicKey: string, seq: number, ciphertext = SEALED): Envelope {
   return { version: 1, participantId, publicKey, seq, nonce: "AAAAAAAAAAAAAAAA", ciphertext };
 }
 
