@@ -1,0 +1,18 @@
+---
+title: stop-policy-script
+format: html
+filters:
+  - checkin
+extensions:
+  checkin:
+    relay: https://checkin.example.workers.dev
+    privacy:
+      controller: Example Training
+      contact: privacy@example.org
+      legal-basis: consent
+      policy-url: "javascript:alert(1)"
+---
+
+## Section
+
+Content.

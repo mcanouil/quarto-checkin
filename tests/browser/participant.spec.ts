@@ -64,6 +64,22 @@ test("the heading in view is part of the place", async ({ context, page }) => {
   });
 });
 
+test("a heading that is hidden is not the place", async ({ context, page }) => {
+  await join(page, "/hidden-headings.html");
+  // The heading to name is now scrolled past, and every hidden one is above the upper third.
+  await page.locator("#filler").evaluate((filler) => filler.scrollIntoView());
+  await expect(page.getByRole("heading", { name: "Reached" })).not.toBeInViewport();
+  await expectState(context, { place: expect.objectContaining({ heading: "Reached" }) });
+});
+
+test("there is no heading in the place when every heading is hidden", async ({ context, page }) => {
+  await join(page, "/hidden-headings.html");
+  await expectState(context, { place: expect.objectContaining({ heading: "Reached" }) });
+  await page.addStyleTag({ content: "main h2 { visibility: hidden; }" });
+  await page.locator("#filler").evaluate((filler) => filler.scrollIntoView());
+  await expectState(context, { place: expect.objectContaining({ title: "Hidden headings", heading: null }) });
+});
+
 test("two tabs are one participant, and the tab used last gives the place", async ({ context, page }) => {
   await join(page);
   const other = await context.newPage();

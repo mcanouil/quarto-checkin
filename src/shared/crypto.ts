@@ -242,9 +242,19 @@ function text(value: unknown, longest = Number.POSITIVE_INFINITY): string {
   return value;
 }
 
+/** Cuts and does not refuse, so that a long page title loses nobody. No character is cut in two. */
+function short(value: unknown, longest: number): string {
+  return text(value).slice(0, longest).replace(/[\uD800-\uDBFF]$/, "");
+}
+
 function time(value: unknown): number {
   check(Number.isFinite(value));
   return value as number;
+}
+
+/** A request or a message is not newer than the send, and not older than the longest session. */
+function timeBefore(value: unknown, sentAt: number): number {
+  return Math.min(Math.max(time(value), sentAt - LIMITS.sessionHours * 3_600_000), sentAt);
 }
 
 function count(value: unknown): number {
@@ -263,31 +273,38 @@ function orNull<T>(value: unknown, parse: (value: unknown) => T): T | null {
 
 function parsePlace(value: unknown): Place {
   const { title, path, heading } = record(value);
-  return { title: text(title), path: text(path), heading: orNull(heading, text) };
+  return {
+    title: short(title, LIMITS.title),
+    path: short(path, LIMITS.path),
+    heading: orNull(heading, (value) => short(value, LIMITS.heading)),
+  };
 }
 
 function parseModule(value: unknown): ModuleProgress {
   const { title, opened, total } = record(value);
-  return { title: text(title), opened: count(opened), total: count(total) };
+  return { title: short(title, LIMITS.title), opened: count(opened), total: count(total) };
 }
 
 export function parseProgress(value: unknown): Progress {
   const { modules, boxes } = record(value);
   const { ticked, total } = record(boxes);
-  return { modules: list(modules, parseModule), boxes: { ticked: count(ticked), total: count(total) } };
+  return {
+    modules: list(modules, parseModule).slice(0, LIMITS.modules),
+    boxes: { ticked: count(ticked), total: count(total) },
+  };
 }
 
-function parseHelp(value: unknown): Help {
+function parseHelp(value: unknown, sentAt: number): Help {
   const { id, openedAt, place } = record(value);
-  return { id: text(id), openedAt: time(openedAt), place: parsePlace(place) };
+  return { id: text(id, LIMITS.id), openedAt: timeBefore(openedAt, sentAt), place: parsePlace(place) };
 }
 
-function parseMessage(value: unknown): Message {
+function parseMessage(value: unknown, sentAt: number): Message {
   const message = record(value);
   return {
-    id: text(message.id),
+    id: text(message.id, LIMITS.id),
     text: text(message.text, LIMITS.message),
-    sentAt: time(message.sentAt),
+    sentAt: timeBefore(message.sentAt, sentAt),
     place: parsePlace(message.place),
   };
 }
@@ -297,14 +314,15 @@ export function parseState(value: unknown): ParticipantState {
   const name = text(state.name, LIMITS.name);
   check(name.trim() !== "");
   check(typeof state.paused === "boolean");
+  const sentAt = time(state.sentAt);
   return {
     name,
-    sentAt: time(state.sentAt),
+    sentAt,
     paused: state.paused,
     place: orNull(state.place, parsePlace),
     progress: orNull(state.progress, parseProgress),
-    help: orNull(state.help, parseHelp),
-    messages: list(state.messages, parseMessage, LIMITS.messages),
+    help: orNull(state.help, (help) => parseHelp(help, sentAt)),
+    messages: list(state.messages, (message) => parseMessage(message, sentAt), LIMITS.messages),
   };
 }
 
