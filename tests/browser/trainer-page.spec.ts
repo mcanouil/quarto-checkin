@@ -640,3 +640,22 @@ test("names keep their capitals", async ({ page }) => {
   await session.add({ name: "McAda" });
   await expect(names(page)).toHaveCSS("text-transform", "none");
 });
+
+test("in a single document, a participant who opens the join link joins and appears on the trainer page", async ({
+  page,
+  browser,
+}) => {
+  const { joinLink } = await startWithForm(page, "/single/example.html");
+  expect(joinLink).toMatch(/\/single\/example\.html#checkin=[\w-]{22}$/);
+  // Without a join link, the trainer has no participant panel.
+  await expect(page.locator(".checkin-launcher")).toHaveCount(0);
+
+  const ada = await participant(browser, joinLink, "Ada");
+  await expect(names(page)).toHaveText(["Ada"]);
+
+  // The mark of the join link brings the panel back without the link.
+  await ada.page.reload();
+  await expect(ada.page.locator(".checkin-launcher")).toBeVisible();
+  await expect(ada.page.locator(".checkin-trainer")).toBeVisible();
+  await ada.context.close();
+});
