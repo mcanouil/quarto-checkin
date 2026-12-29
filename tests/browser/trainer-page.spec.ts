@@ -299,7 +299,8 @@ test("remove, close joining, mark all as seen and end", async ({ page }) => {
 
 test("junk that fills the session can be removed without ending it", async ({ page }) => {
   const session = await openSession(page);
-  await Promise.all(Array.from({ length: LIMITS.participants }, () => session.addUnreadable()));
+  // What anyone with the join link can send from a script. A blank name is refused, so the state is never read.
+  await Promise.all(Array.from({ length: LIMITS.participants }, () => session.add({ name: "" })));
   const count = page.getByText(`People whose latest data cannot be read: ${LIMITS.participants}`);
   await expect(count).toBeVisible();
   await expect(rows(page)).toHaveCount(0);
