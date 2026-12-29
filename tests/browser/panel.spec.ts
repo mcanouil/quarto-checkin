@@ -48,7 +48,7 @@ test("without a join link or a session, there is no button and no request", asyn
     if (request.url().startsWith(RELAY)) requests.push(request.url());
   });
   await page.goto("/setup.html");
-  await expect(page.locator(".checkin-ui")).toBeAttached();
+  expect(await page.evaluate(() => window.quartoCheckin!.participant)).toBeNull();
   await expect(launcher(page)).toBeHidden();
   await page.clock.runFor(60_000);
   expect(requests).toEqual([]);
