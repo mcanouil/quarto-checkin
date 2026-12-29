@@ -4,7 +4,7 @@ import jsQR from "jsqr";
 import { newToken } from "../../src/shared/crypto";
 import { LIMITS, type ParticipantState } from "../../src/shared/protocol";
 import { checkBox, checkControls } from "./checks";
-import { later, refuseStorage } from "./helpers";
+import { later, pixelsOf, refuseStorage } from "./helpers";
 import { newLinkedSession, ownerSecret, RELAY } from "./trainer";
 
 const PAGES = ["/trainer.html", "/trainer-dashboard.html"];
@@ -60,16 +60,7 @@ async function openSessionPanel(page: Page) {
 
 /** Reads the QR code from the pixels on the screen, as a phone does. */
 async function readCode(page: Page, code: Locator): Promise<string | undefined> {
-  const picture = (await code.screenshot()).toString("base64");
-  const { data, width, height } = await page.evaluate(async (picture) => {
-    const image = new Image();
-    image.src = `data:image/png;base64,${picture}`;
-    await image.decode();
-    const { width, height } = image;
-    const context = Object.assign(document.createElement("canvas"), { width, height }).getContext("2d")!;
-    context.drawImage(image, 0, 0);
-    return { data: Array.from(context.getImageData(0, 0, width, height).data), width, height };
-  }, picture);
+  const { data, width, height } = await pixelsOf(page, await code.screenshot());
   return jsQR(new Uint8ClampedArray(data), width, height)?.data;
 }
 
