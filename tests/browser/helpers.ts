@@ -18,6 +18,19 @@ export const later = <T>(page: Pick<Page, "clock">, step: number, read: () => Pr
     return read();
   });
 
+/** The pixels of a screenshot, with four values for each. The page decodes it. */
+export async function pixelsOf(page: Page, screenshot: Buffer) {
+  return page.evaluate(async (picture) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${picture}`;
+    await image.decode();
+    const { width, height } = image;
+    const context = Object.assign(document.createElement("canvas"), { width, height }).getContext("2d")!;
+    context.drawImage(image, 0, 0);
+    return { data: Array.from(context.getImageData(0, 0, width, height).data), width, height };
+  }, screenshot.toString("base64"));
+}
+
 /** Records every request to the relay, with its body and the messages of its sockets. */
 export function record(context: BrowserContext, sent: Promise<string>[]) {
   context.on("request", (request) => {

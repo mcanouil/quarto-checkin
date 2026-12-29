@@ -100,6 +100,8 @@ checkin-notice-automated: "Aucune décision automatisée n’est prise à votre 
 checkin-notice-policy: "Politique de confidentialité"
 checkin-trainer-secret: "Secret du propriétaire"
 checkin-trainer-secret-empty: "Saisissez le secret du propriétaire."
+checkin-trainer-keep-secret: "Conserver le secret du propriétaire dans ce navigateur"
+checkin-trainer-keep-secret-text: "La prochaine session démarre alors sans le saisir. Il reste ici non chiffré, même après la fin de la session : ne cochez pas cette case sur un ordinateur partagé. Il ne sert pas à revenir à une session en cours : ouvrez cette page dans ce navigateur, ou le lien formateur dans un autre."
 checkin-trainer-start: "Démarrer la session"
 checkin-trainer-forget: "Oublier le secret du propriétaire dans ce navigateur"
 checkin-trainer-secret-text: "Ce navigateur le conserve pour la prochaine session."

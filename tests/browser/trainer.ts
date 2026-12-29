@@ -66,10 +66,12 @@ export async function newSession() {
 export async function newLinkedSession(token?: string) {
   const { id: sessionId, keys, publicKey } = await newPerson();
   const scalar = await exportPrivate(keys.privateKey);
-  await startSession(RELAY, ownerSecret(), publicKey, token ?? (await trainerToken(scalar, sessionId)));
+  const known = token ?? (await trainerToken(scalar, sessionId));
+  await startSession(RELAY, ownerSecret(), publicKey, known);
 
   return {
     trainerLink: (path: string) => `${path}#checkin-trainer=${sessionId}.${scalar}`,
+    end: () => relay.endSession(sessionId, known),
 
     /** Adds one participant. The function that it returns sends their next state. */
     async add(state: Partial<ParticipantState> & { name: string }) {

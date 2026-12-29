@@ -24,6 +24,14 @@ test("without a join link, the pages of the site store nothing", async ({ page }
   }
 });
 
+for (const path of ["/trainer.html", "/trainer-dashboard.html", "/single/example.html"]) {
+  test(`a visitor of the trainer page ${path} stores nothing`, async ({ page }) => {
+    await page.goto(path, { waitUntil: "networkidle" });
+    await expect(page.getByRole("checkbox", { name: "Keep the owner secret on this browser" })).toBeVisible();
+    expect(await stored(page)).toEqual({ local: [], session: [], databases: [], cookies: [] });
+  });
+}
+
 test("a tick before a join link stores the ticks and nothing else", async ({ page }) => {
   await page.goto("/setup.html");
   await page.getByRole("checkbox", { name: "Install Quarto" }).check();

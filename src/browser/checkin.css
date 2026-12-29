@@ -179,6 +179,61 @@
   font-weight: 600;
 }
 
+.checkin-check {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.5rem;
+  align-items: start;
+  max-width: 32rem;
+  min-height: 24px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/*
+ * Drawn here, because the blue of the browser is too close to the paper of some themes, such as quartz,
+ * and Safari gives a light `accent-color` a white tick.
+ */
+.checkin-check input {
+  appearance: none;
+  display: grid;
+  place-content: center;
+  width: 1.1rem;
+  height: 1.1rem;
+  /* In the middle of the first line of the label. */
+  margin: 0.2rem 0 0;
+  border: 1px solid var(--checkin-edge);
+  border-radius: min(var(--checkin-box), 0.25rem);
+  background: var(--checkin-paper);
+}
+
+.checkin-check input:checked {
+  border-color: var(--checkin-ink);
+  background: var(--checkin-ink);
+}
+
+/* sketchy draws its own box and tick with these. */
+.checkin-check input::after,
+.checkin-check input:not(:checked)::before {
+  content: none;
+}
+
+.checkin-check input:checked::before {
+  position: static;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  width: 0.75rem;
+  height: 0.75rem;
+  background: var(--checkin-paper);
+  clip-path: polygon(14% 45%, 0 62%, 38% 95%, 100% 20%, 84% 6%, 36% 65%);
+  content: "";
+}
+
+.checkin-check + p {
+  max-width: 32rem;
+}
+
 .checkin-ui :is(input[type="text"], input[type="password"], textarea, select) {
   box-sizing: border-box;
   border: 1px solid var(--checkin-edge);
@@ -800,6 +855,15 @@ body:has(.checkin-launcher:not([hidden])) #quarto-back-to-top {
 
 /* The browser replaces the backgrounds, so the main button is the one with the thick border. */
 @media (forced-colors: active) {
+  /* The browser draws it, because the colours of the site are gone. */
+  .checkin-check input {
+    appearance: auto;
+  }
+
+  .checkin-check input:checked::before {
+    content: none;
+  }
+
   .checkin-meter > span {
     background: CanvasText;
   }

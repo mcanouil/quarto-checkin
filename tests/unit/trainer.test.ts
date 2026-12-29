@@ -50,9 +50,9 @@ async function open(link: Link = null, a: { from?: FakeBrowser; clock?: FakeCloc
   return trainer;
 }
 
-async function started() {
+async function started(keep = false) {
   const trainer = await open();
-  const links = await trainer.start(OWNER_SECRET);
+  const links = await trainer.start(OWNER_SECRET, keep);
   await settle();
   return { trainer, ...links };
 }
@@ -135,17 +135,44 @@ describe("starting", () => {
     expect(trainer.view).toMatchObject({ status: "none", secretKept: false });
   });
 
-  test("a right owner secret is kept for the next start of that browser", async () => {
+  test("an owner secret is not kept unless the trainer asks for it", async () => {
     const { trainer } = await started();
-    await trainer.end();
+    expect(trainer.view.secretKept).toBe(false);
+    expect(JSON.stringify([...browser.records.values()])).not.toContain(OWNER_SECRET);
+    const reloaded = await open();
+    expect(reloaded.view).toMatchObject({ status: "live", secretKept: false });
+    await reloaded.end();
+    await expect(reloaded.start()).rejects.toThrow("owner secret");
+    await reloaded.start(OWNER_SECRET);
+    expect(reloaded.view.status).not.toBe("none");
+  });
+
+  test("a kept owner secret starts the next session of that browser", async () => {
+    await started(true);
+    const reloaded = await open();
+    expect(reloaded.view).toMatchObject({ status: "live", secretKept: true });
+    await reloaded.end();
     const next = await open();
     expect(next.view).toMatchObject({ status: "none", secretKept: true });
     await next.start();
     expect(next.view.status).not.toBe("none");
   });
 
+  test("the end deletes the key and the token, and leaves only a kept secret", async () => {
+    const { trainer } = await started(true);
+    expect(holdsKey()).toBe(true);
+    await trainer.end();
+    expect([...browser.records.values()]).toEqual([OWNER_SECRET]);
+  });
+
+  test("a wrong owner secret is not kept", async () => {
+    const trainer = await open();
+    await expect(trainer.start("a-wrong-secret", true)).rejects.toMatchObject({ key: "wrong-secret" });
+    expect(browser.records.size).toBe(0);
+  });
+
   test("a kept secret that the relay refuses is forgotten", async () => {
-    const { trainer } = await started();
+    const { trainer } = await started(true);
     await trainer.end();
     relay.failures.set("createSession", "unauthorised");
     await expect(trainer.start()).rejects.toMatchObject({ code: "unauthorised" });
@@ -153,7 +180,7 @@ describe("starting", () => {
   });
 
   test("a kept secret stays when the relay cannot be reached", async () => {
-    const { trainer } = await started();
+    const { trainer } = await started(true);
     await trainer.end();
     relay.failures.set("createSession", "offline");
     await expect(trainer.start()).rejects.toMatchObject({ code: "offline" });
@@ -161,7 +188,7 @@ describe("starting", () => {
   });
 
   test("a forgotten secret must be typed again", async () => {
-    const { trainer } = await started();
+    const { trainer } = await started(true);
     await trainer.forgetSecret();
     expect(trainer.view.secretKept).toBe(false);
     expect(JSON.stringify([...browser.records.values()])).not.toContain(OWNER_SECRET);
@@ -802,7 +829,7 @@ describe("the end", () => {
     const { trainer } = await started();
     const first = relay.sessionId;
     await trainer.end();
-    await trainer.start();
+    await trainer.start(OWNER_SECRET);
     await settle();
     expect(relay.sessionId).not.toBe(first);
     expect(trainer.view.status).toBe("live");
@@ -812,7 +839,7 @@ describe("the end", () => {
 describe("two tabs of one browser", () => {
   test("follow the start and the end of the other", async () => {
     const other = await open();
-    const { trainer } = await started();
+    const { trainer } = await started(true);
     await FakePerson.join(relay, "Ada");
     await settle();
     expect(other.view).toMatchObject({ status: "live", secretKept: true, people: [{ name: "Ada" }] });

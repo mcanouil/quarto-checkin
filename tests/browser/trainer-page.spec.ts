@@ -3,8 +3,8 @@ import { type Browser, expect, type Locator, type Page, test } from "@playwright
 import jsQR from "jsqr";
 import { newToken } from "../../src/shared/crypto";
 import { LIMITS, type ParticipantState } from "../../src/shared/protocol";
-import { checkControls } from "./checks";
-import { later } from "./helpers";
+import { checkBox, checkControls } from "./checks";
+import { later, pixelsOf, refuseStorage } from "./helpers";
 import { newLinkedSession, ownerSecret, RELAY } from "./trainer";
 
 const PAGES = ["/trainer.html", "/trainer-dashboard.html"];
@@ -28,9 +28,14 @@ const joinView = (page: Page) => page.getByRole("dialog", { name: "Join the work
 const sessionPanel = (page: Page) => page.getByRole("dialog", { name: "Session", exact: true });
 const joinLinkIn = (page: Page) => joinView(page).locator(".checkin-join-link");
 
-async function start(page: Page, path = "/trainer.html") {
+const secretField = (page: Page) => page.getByLabel("Owner secret", { exact: true });
+const keepBox = (page: Page) => page.getByRole("checkbox", { name: "Keep the owner secret on this browser", exact: true });
+const forget = (page: Page) => button(page, "Forget the owner secret on this browser");
+
+async function start(page: Page, path = "/trainer.html", keep = false) {
   await page.goto(path);
-  await page.getByLabel("Owner secret").fill(ownerSecret());
+  await secretField(page).fill(ownerSecret());
+  if (keep) await keepBox(page).check();
   await button(page, "Start session").click();
   await expect(page.getByLabel("Trainer link")).toBeVisible();
 }
@@ -55,16 +60,7 @@ async function openSessionPanel(page: Page) {
 
 /** Reads the QR code from the pixels on the screen, as a phone does. */
 async function readCode(page: Page, code: Locator): Promise<string | undefined> {
-  const picture = (await code.screenshot()).toString("base64");
-  const { data, width, height } = await page.evaluate(async (picture) => {
-    const image = new Image();
-    image.src = `data:image/png;base64,${picture}`;
-    await image.decode();
-    const { width, height } = image;
-    const context = Object.assign(document.createElement("canvas"), { width, height }).getContext("2d")!;
-    context.drawImage(image, 0, 0);
-    return { data: Array.from(context.getImageData(0, 0, width, height).data), width, height };
-  }, picture);
+  const { data, width, height } = await pixelsOf(page, await code.screenshot());
   return jsQR(new Uint8ClampedArray(data), width, height)?.data;
 }
 
@@ -106,7 +102,7 @@ for (const path of PAGES) {
     });
     await page.clock.install();
     await page.goto(path);
-    await expect(page.getByLabel("Owner secret")).toBeVisible();
+    await expect(secretField(page)).toBeVisible();
     await expect(button(page, "Start session")).toBeVisible();
     await expect(page.getByRole("table")).toHaveCount(0);
     await expect(page.locator(".checkin-launcher")).toHaveCount(0);
@@ -249,18 +245,142 @@ test("a new request is announced, and progress is not", async ({ page }) => {
   await expect(announcer(page)).toContainText("Ada needs help");
 });
 
-test("the owner secret is kept, and can be forgotten", async ({ page }) => {
-  await start(page);
+async function endSession(page: Page) {
   await openSessionPanel(page);
   await button(page, "End session").click();
   await button(page, "Yes, end the session").click();
   await expect(button(page, "Start session")).toBeVisible();
-  await expect(page.getByLabel("Owner secret")).toBeHidden();
-  await button(page, "Forget the owner secret on this browser").click();
-  await expect(page.getByLabel("Owner secret")).toBeVisible();
+}
+
+const databases = (page: Page) => page.evaluate(async () => (await indexedDB.databases()).map(({ name }) => name));
+
+/** The records of the browser: the names of all of them, and those that are plain text. */
+const records = (page: Page) =>
+  page.evaluate(async () => {
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("checkin:/");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const records = database.transaction("records").objectStore("records");
+    const read = <T>(request: IDBRequest<T>) =>
+      new Promise<T>((resolve) => (request.onsuccess = () => resolve(request.result)));
+    const [keys, values] = await Promise.all([read(records.getAllKeys()), read(records.getAll())]);
+    database.close();
+    return { keys, texts: values.filter((value) => typeof value === "string") };
+  });
+
+test("the owner secret is not kept by default, and a reload does not need it", async ({ page }) => {
+  await page.goto("/trainer.html");
+  await expect(keepBox(page)).not.toBeChecked();
+  await expect(keepBox(page)).toHaveAccessibleDescription(/stays here unencrypted.*shared computer.*trainer link/);
+  await start(page);
+  expect(await records(page)).toEqual({ keys: ["trainer"], texts: [] });
+  await page.reload();
+  await expect(page.getByText("Live", { exact: true })).toBeVisible();
+  await openSessionPanel(page);
+  await expect(forget(page)).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  await endSession(page);
+  expect(await records(page)).toEqual({ keys: [], texts: [] });
+  await expect(forget(page)).toHaveCount(0);
+  await expect(secretField(page)).toHaveValue("");
   await button(page, "Start session").click();
-  await expect(page.getByLabel("Owner secret")).toHaveAccessibleDescription("Type the owner secret.");
+  await expect(secretField(page)).toHaveAccessibleDescription("Type the owner secret.");
+  await secretField(page).fill(ownerSecret());
+  await button(page, "Start session").click();
+  await expect(page.getByText("Live", { exact: true })).toBeVisible();
 });
+
+test("a kept owner secret starts the next session, and can be forgotten", async ({ page }) => {
+  await start(page, "/trainer.html", true);
+  expect(await records(page)).toEqual({ keys: ["owner-secret", "trainer"], texts: [ownerSecret()] });
+  await page.reload();
+  await expect(page.getByText("Live", { exact: true })).toBeVisible();
+  await endSession(page);
+  // The key and the token are gone, and the secret waits for the next session.
+  expect(await records(page)).toEqual({ keys: ["owner-secret"], texts: [ownerSecret()] });
+  await expect(secretField(page)).toBeHidden();
+  await expect(keepBox(page)).toHaveCount(0);
+  await expect(forget(page)).toBeVisible();
+  await button(page, "Start session").click();
+  await expect(page.getByText("Live", { exact: true })).toBeVisible();
+
+  await endSession(page);
+  await forget(page).click();
+  await expect(secretField(page)).toBeVisible();
+  // The choice is made again for each secret that is typed.
+  await expect(keepBox(page)).not.toBeChecked();
+  expect(await records(page)).toEqual({ keys: [], texts: [] });
+});
+
+test("a secret that the browser kept before the choice existed shows as kept", async ({ page }) => {
+  await page.goto("/off.html");
+  await page.evaluate(
+    (secret) =>
+      new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open("checkin:/", 1);
+        request.onupgradeneeded = () => request.result.createObjectStore("records").put(secret, "owner-secret");
+        request.onsuccess = () => resolve(request.result.close());
+        request.onerror = () => reject(request.error);
+      }),
+    ownerSecret(),
+  );
+  await page.goto("/trainer.html");
+  await expect(forget(page)).toBeVisible();
+  await expect(secretField(page)).toBeHidden();
+  await button(page, "Start session").click();
+  await expect(page.getByText("Live", { exact: true })).toBeVisible();
+});
+
+test("the trainer page creates no database before a session", async ({ page }) => {
+  await page.goto("/trainer.html", { waitUntil: "networkidle" });
+  await expect(secretField(page)).toBeVisible();
+  expect(await databases(page)).toEqual([]);
+
+  await secretField(page).fill("a-wrong-secret");
+  await keepBox(page).check();
+  await button(page, "Start session").click();
+  await expect(page.getByText("The owner secret is wrong.")).toBeVisible();
+  expect(await databases(page)).toEqual([]);
+
+  const session = await newLinkedSession();
+  await session.end();
+  await page.goto("/off.html");
+  await page.goto(session.trainerLink("/trainer.html"));
+  await expect(page.getByText(/^The session is over/)).toBeVisible();
+  expect(await databases(page)).toEqual([]);
+});
+
+test("the box of the owner secret and its tick show with forced colours", async ({ browserName, page }) => {
+  test.skip(browserName !== "chromium", "Only Chromium emulates forced colours.");
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme, forcedColors: "active", reducedMotion: "reduce" });
+    await page.goto("/trainer.html");
+    await checkBox(keepBox(page), `the box in ${colorScheme}`);
+  }
+});
+
+test("a browser that refuses storage is told so on the trainer page", async ({ page }) => {
+  await refuseStorage(page);
+  await page.goto("/trainer.html");
+  await expect(page.getByText(/^Your browser does not let this site store data/)).toBeVisible();
+});
+
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`the start form is readable in ${colorScheme}, and fits a narrow screen`, async ({ browserName, page }) => {
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+    await page.goto("/trainer.html");
+    await expect(keepBox(page)).toBeVisible();
+    await checkControls(page, page.locator(".checkin-trainer"), browserName);
+    await page.setViewportSize({ width: 320, height: 800 });
+    const label = page.locator(".checkin-check");
+    expect((await label.boundingBox())!.height).toBeGreaterThanOrEqual(24);
+    const overflow = () => page.locator(".checkin-trainer").evaluate((root) => root.scrollWidth - root.clientWidth);
+    expect(await overflow()).toBeLessThanOrEqual(0);
+  });
+}
 
 test("remove, close joining, mark all as seen and end", async ({ page }) => {
   const session = await openSession(page);
@@ -284,7 +404,7 @@ test("remove, close joining, mark all as seen and end", async ({ page }) => {
   await expect(button(page, "Open joining")).toBeVisible();
   await expect(sessionPanel(page)).toContainText("New people cannot join");
   // A trainer link does not bring the owner secret to this browser.
-  await expect(button(page, "Forget the owner secret on this browser")).toHaveCount(0);
+  await expect(forget(page)).toHaveCount(0);
 
   await button(page, "End session").click();
   await expect(sessionPanel(page)).toContainText("End the session for 1 person?");
@@ -520,11 +640,11 @@ test("the button opens and closes the session panel, which forgets an open quest
 });
 
 test("forgetting the secret keeps the focus in the session panel", async ({ page }) => {
-  await start(page);
+  await start(page, "/trainer.html", true);
   await openSessionPanel(page);
   // Safari gives a button no focus on a click.
-  await button(page, "Forget the owner secret on this browser").press("Enter");
-  await expect(button(page, "Forget the owner secret on this browser")).toHaveCount(0);
+  await forget(page).press("Enter");
+  await expect(forget(page)).toHaveCount(0);
   await expect(sessionPanel(page).getByRole("heading", { name: "Session", exact: true })).toBeFocused();
 });
 
