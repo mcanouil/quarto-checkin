@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Renders each fixture and checks the exit status, the output file and the messages.
+# Set `QUARTO2` to the path of a Quarto 2 binary to compare the configuration of its pages, too.
 set -uo pipefail
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -190,6 +191,59 @@ name="project-home"
 html="site/_site/index.html"
 page_has '"root":"./"'
 page_lacks '"standalone"'
+
+page_config() { sed -n 's/.*id="checkin-config">\(.*\)<\/script>.*/\1/p' "$1"; }
+# same_on_quarto2 <what to render> <page>...: both versions write the same configuration.
+same_on_quarto2() {
+	local target="$1" page status
+	shift
+	name="${target} on Quarto 2"
+	quarto render "${target}" >/dev/null 2>&1 || fail "Quarto 1 does not render"
+	for page in "$@"; do
+		page_config "${page}" >"${page}.expected"
+		[[ -s "${page}.expected" ]] || fail "no configuration from Quarto 1 in ${page}"
+		rm -f "${page}"
+	done
+	log="$("${QUARTO2}" render "${target}" 2>&1)"
+	status=$?
+	[[ "${status}" -eq 0 ]] || fail "exit status ${status}: $(grep -m1 'Error' <<<"${log}")"
+	for page in "$@"; do
+		if [[ ! -f "${page}" ]]; then
+			fail "no output written to ${page}"
+		elif ! diff "${page}.expected" <(page_config "${page}") >/dev/null; then
+			fail "another configuration in ${page}"
+		fi
+	done
+}
+
+if [[ -n "${QUARTO2:-}" ]]; then
+	for fixture in example ok french language-file; do
+		same_on_quarto2 "${fixture}.qmd" "${fixture}.html"
+	done
+	same_on_quarto2 site site/_site/index.html site/_site/pages/page.html site/_site/pages/trainer.html
+	# The path of a language file in the project is relative to the project, not to the page.
+	cp language-file.yml site/
+	printf 'project:\n  type: website\nlanguage: language-file.yml\n' >site/_quarto.yml
+	rm site/pages/_metadata.yml
+	same_on_quarto2 site site/_site/index.html site/_site/pages/page.html
+	# A path in `_metadata.yml` is relative to its folder, also for a page in a folder below.
+	printf 'project:\n  type: website\n' >site/_quarto.yml
+	printf 'language: folder-language.yml\n' >site/pages/_metadata.yml
+	printf 'checkin-leave: "From the folder file"\n' >site/pages/folder-language.yml
+	mkdir -p site/pages/deep
+	cp ok-localhost.qmd site/pages/deep/page.qmd
+	log="$("${QUARTO2}" render site 2>&1)"
+	name="folder language file on Quarto 2"
+	html="site/_site/pages/deep/page.html"
+	page_has '"leave":"From the folder file"'
+	# A path that starts with `/` is relative to the project.
+	printf 'language: /language-file.yml\n' >site/pages/_metadata.yml
+	log="$("${QUARTO2}" render site 2>&1)"
+	name="rooted language file on Quarto 2"
+	page_has '"leave":"Partir"'
+else
+	echo "Quarto 2 checks skipped: QUARTO2 is not set."
+fi
 
 if [[ "${failures}" -gt 0 ]]; then
 	echo "${failures} check(s) failed."

@@ -30,6 +30,53 @@ local PANEL_TRAINER_TEXT = {
 	["trainer-quiet"] = true,
 }
 
+--- @param path string A file of `language` keys
+--- @return table|nil The keys, or nothing when the file does not exist
+local function read_language_file(path)
+	local file = io.open(path, "r")
+	if not file then
+		return nil
+	end
+	local text = file:read("a")
+	file:close()
+	return pandoc.read("---\n" .. text .. "\n---\n", "markdown").meta
+end
+
+--- The `language` keys of the project, the folder and the document.
+--- Quarto 1 gives them to the writer as one resolved table. Quarto 2 does not:
+--- there, `meta.language` holds the merged keys, or the path of a file.
+--- @param meta table Document metadata
+--- @return table
+local function user_language(meta)
+	local context = PANDOC_WRITER_OPTIONS.variables.quarto
+	if context and context.language then
+		return context.language
+	end
+	local language = meta.language
+	if language == nil or pandoc.utils.type(language) == "table" then
+		return language or {}
+	end
+	local path = pandoc.utils.stringify(language)
+	local root = quarto.project.directory or "."
+	-- The path is relative to the file that sets it: the document, or a `_metadata.yml` or
+	-- `_quarto.yml` in a folder above. After a leading `/`, it is relative to the project.
+	local folder = path:match("^/") and root or pandoc.path.directory(quarto.doc.input_file)
+	local relative = path:gsub("^/+", "")
+	while true do
+		local keys = read_language_file(pandoc.path.join({ folder, relative }))
+		if keys then
+			return keys
+		end
+		local parent = pandoc.path.directory(folder)
+		if folder == root or parent == folder then
+			break
+		end
+		folder = parent
+	end
+	log.log_warning(EXTENSION_NAME, "Cannot read the `language` file '" .. path .. "'. Its texts are not used.")
+	return {}
+end
+
 --- Read the interface text: English, then the language of the document,
 --- then the `language` keys of the project, the folder and the document.
 --- @param meta table Document metadata
@@ -40,14 +87,9 @@ local function interface_text(meta, trainer)
 	local names = { "_language.yml", "_language-" .. (lang:match("^%a+") or "en"):lower() .. ".yml" }
 	local sources = {}
 	for _, name in ipairs(names) do
-		local file = io.open(quarto.utils.resolve_path(name), "r")
-		if file then
-			sources[#sources + 1] = pandoc.read("---\n" .. file:read("a") .. "\n---\n", "markdown").meta
-			file:close()
-		end
+		sources[#sources + 1] = read_language_file(quarto.utils.resolve_path(name))
 	end
-	-- `meta.language` holds only what the document says, and it can be the path of a file.
-	sources[#sources + 1] = PANDOC_WRITER_OPTIONS.variables.quarto.language
+	sources[#sources + 1] = user_language(meta)
 
 	local result = {}
 	for _, source in ipairs(sources) do
@@ -182,7 +224,8 @@ local function setup(meta, trainer)
 	quarto.doc.add_html_dependency({
 		name = EXTENSION_NAME,
 		scripts = {
-			-- Quarto moves this script above all others, so that none of them can read a key in the address.
+			-- Quarto 1 moves this script above all others, so that none of them can read a key in the address.
+			-- Quarto 2 ignores the attribute, and scripts before this one can read the key.
 			{ name = "checkin-head.js", path = "checkin-head.js", attribs = { ["data-relocate-top"] = "true" } },
 			"checkin.js",
 		},
