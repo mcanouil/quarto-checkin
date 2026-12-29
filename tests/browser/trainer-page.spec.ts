@@ -650,17 +650,12 @@ test("in a single document, a participant who opens the join link joins and appe
   // Without a join link, the trainer has no participant panel.
   await expect(page.locator(".checkin-launcher")).toHaveCount(0);
 
-  const context = await browser.newContext();
-  const participant = await context.newPage();
-  await participant.goto(joinLink);
-  const panel = participant.getByRole("dialog", { name: "Join the workshop", exact: true });
-  await panel.getByLabel("Your name").fill("Ada");
-  await panel.getByRole("button", { name: "Join", exact: true }).click();
+  const ada = await participant(browser, joinLink, "Ada");
   await expect(names(page)).toHaveText(["Ada"]);
 
   // The mark of the join link brings the panel back without the link.
-  await participant.reload();
-  await expect(participant.locator(".checkin-launcher")).toBeVisible();
-  await expect(participant.locator(".checkin-trainer")).toBeVisible();
-  await context.close();
+  await ada.page.reload();
+  await expect(ada.page.locator(".checkin-launcher")).toBeVisible();
+  await expect(ada.page.locator(".checkin-trainer")).toBeVisible();
+  await ada.context.close();
 });
