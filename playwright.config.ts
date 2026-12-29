@@ -22,6 +22,7 @@ export default defineConfig({
       url: "http://localhost:8787/v1/info",
       timeout: 120_000,
       reuseExistingServer: false,
+      gracefulShutdown: { signal: "SIGTERM", timeout: 5000 },
     },
   ],
 });
