@@ -641,7 +641,26 @@ test("names keep their capitals", async ({ page }) => {
   await expect(names(page)).toHaveCSS("text-transform", "none");
 });
 
-test("a single document starts a session, and its join link opens that document", async ({ page }) => {
+test("in a single document, a participant who opens the join link joins and appears on the trainer page", async ({
+  page,
+  browser,
+}) => {
   const { joinLink } = await startWithForm(page, "/single/example.html");
   expect(joinLink).toMatch(/\/single\/example\.html#checkin=[\w-]{22}$/);
+  // Without a join link, the trainer has no participant panel.
+  await expect(page.locator(".checkin-launcher")).toHaveCount(0);
+
+  const context = await browser.newContext();
+  const participant = await context.newPage();
+  await participant.goto(joinLink);
+  const panel = participant.getByRole("dialog", { name: "Join the workshop", exact: true });
+  await panel.getByLabel("Your name").fill("Ada");
+  await panel.getByRole("button", { name: "Join", exact: true }).click();
+  await expect(names(page)).toHaveText(["Ada"]);
+
+  // The mark of the join link brings the panel back without the link.
+  await participant.reload();
+  await expect(participant.locator(".checkin-launcher")).toBeVisible();
+  await expect(participant.locator(".checkin-trainer")).toBeVisible();
+  await context.close();
 });
