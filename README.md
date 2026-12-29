@@ -8,7 +8,7 @@ It is not released yet.
 ## Installation
 
 ```bash
-quarto add mcanouil/quarto-checkin
+quarto add mcanouil/quarto-checkin@0.1.0
 ```
 
 This installs the extension under the `_extensions` directory.
