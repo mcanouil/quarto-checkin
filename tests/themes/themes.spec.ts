@@ -36,6 +36,13 @@ const SCREENS: { name: string; prepare(page: Page): Promise<Locator> }[] = [
     },
   },
   {
+    name: "start-form",
+    async prepare(page) {
+      await page.goto("trainer.html");
+      return page.locator(".checkin-trainer");
+    },
+  },
+  {
     name: "trainer",
     async prepare(page) {
       await openTrainer(page);

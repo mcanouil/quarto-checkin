@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { type Browser, expect, type Locator, type Page, test } from "@playwright/test";
 import jsQR from "jsqr";
 import { LIMITS, type ParticipantState } from "../../src/shared/protocol";
-import { checkControls } from "./checks";
+import { checkBox, checkControls } from "./checks";
 import { later, refuseStorage } from "./helpers";
 import { newLinkedSession, ownerSecret, RELAY } from "./trainer";
 
@@ -359,6 +359,15 @@ test("the trainer page creates no database before a session", async ({ page }) =
   await page.goto(session.trainerLink("/trainer.html"));
   await expect(page.getByText(/^The session is over/)).toBeVisible();
   expect(await databases(page)).toEqual([]);
+});
+
+test("the box of the owner secret and its tick show with forced colours", async ({ browserName, page }) => {
+  test.skip(browserName !== "chromium", "Only Chromium emulates forced colours.");
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme, forcedColors: "active", reducedMotion: "reduce" });
+    await page.goto("/trainer.html");
+    await checkBox(keepBox(page), `the box in ${colorScheme}`);
+  }
 });
 
 test("a browser that refuses storage is told so on the trainer page", async ({ page }) => {

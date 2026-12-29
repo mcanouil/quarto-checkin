@@ -59,3 +59,55 @@ export const contrastOf = (target: Locator): Promise<Contrast> =>
       outline: hasOutline ? contrast(parse(style.outlineColor), background(element.parentElement)) : 1,
     };
   });
+
+/**
+ * Measures a check box from its pixels, because the browser can draw it, and its style then does not tell the colours.
+ * `edge` is the weakest side against the page, and `mark` is the strongest contrast inside the box, which is 1 without a tick.
+ */
+export async function contrastOfBox(box: Locator): Promise<{ edge: number; mark: number }> {
+  const margin = 3;
+  const { x, y, width, height } = (await box.boundingBox())!;
+  const clip = { x: x - margin, y: y - margin, width: width + 2 * margin, height: height + 2 * margin };
+  const picture = (await box.page().screenshot({ clip })).toString("base64");
+  return box.evaluate(
+    async (_, { picture, wide }) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${picture}`;
+      await image.decode();
+      const { width, height } = image;
+      // A screen can have several pixels for each one of the page.
+      const margin = Math.round((3 * width) / wide);
+      const inner = 2 * margin;
+      const context = Object.assign(document.createElement("canvas"), { width, height }).getContext("2d")!;
+      context.drawImage(image, 0, 0);
+      const luminance = (x: number, y: number) => {
+        const [red, green, blue] = [...context.getImageData(x, y, 1, 1).data].map((value) => {
+          const part = value / 255;
+          return part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * red! + 0.7152 * green! + 0.0722 * blue!;
+      };
+      const contrast = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      const page = luminance(0, 0);
+      const [middleX, middleY] = [Math.floor(width / 2), Math.floor(height / 2)];
+      // From the page to a little inside the box, on each side.
+      const depths = Array.from({ length: inner + 1 }, (_, depth) => depth);
+      const side = (at: (depth: number) => [number, number]) =>
+        Math.max(...depths.map((depth) => contrast(luminance(...at(depth)), page)));
+      const inside: number[] = [];
+      for (let x = inner; x < width - inner; x++) {
+        for (let y = inner; y < height - inner; y++) inside.push(luminance(x, y));
+      }
+      return {
+        edge: Math.min(
+          side((depth) => [depth, middleY]),
+          side((depth) => [width - 1 - depth, middleY]),
+          side((depth) => [middleX, depth]),
+          side((depth) => [middleX, height - 1 - depth]),
+        ),
+        mark: contrast(Math.max(...inside), Math.min(...inside)),
+      };
+    },
+    { picture, wide: clip.width },
+  );
+}

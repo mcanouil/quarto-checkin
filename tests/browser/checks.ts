@@ -1,7 +1,7 @@
 // What each theme must pass, in the tests of CI and in the theme check.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page } from "@playwright/test";
-import { contrastOf } from "./contrast";
+import { contrastOf, contrastOfBox } from "./contrast";
 
 export const panel = (page: Page) => page.locator("dialog.checkin-side");
 
@@ -44,7 +44,7 @@ export async function checkControls(page: Page, scope: Locator, browserName: str
       element.setAttribute("data-check", String(index));
       return {
         name: `${element.tagName.toLowerCase()} "${element.textContent?.trim() || element.getAttribute("aria-label") || element.getAttribute("name") || ""}"`,
-        // The browser draws it, without text.
+        // It has no text, and its edge and its tick are measured on their own.
         box: element.matches("[type=checkbox], [type=radio]"),
         bordered: !element.matches("summary, .checkin-quiet, [type=checkbox], [type=radio]"),
         unavailable: element.getAttribute("aria-disabled") === "true",
@@ -60,6 +60,7 @@ export async function checkControls(page: Page, scope: Locator, browserName: str
     await control.scrollIntoViewIfNeeded();
     await page.mouse.move(1, 1);
     await readable("at rest");
+    if (box) await checkBox(control, name);
     if (unavailable) continue;
     await control.hover();
     await readable("on hover");
@@ -70,6 +71,20 @@ export async function checkControls(page: Page, scope: Locator, browserName: str
     await page.mouse.up();
   }
   await checkFocus(page, names, browserName);
+}
+
+/** The edge shows against the page, and the tick shows in the box. The box is left as it was. */
+export async function checkBox(control: Locator, name: string): Promise<void> {
+  const before = await control.isChecked();
+  for (const ticked of [!before, before]) {
+    await control.setChecked(ticked);
+    await control.page().mouse.move(1, 1);
+    const { edge, mark } = await contrastOfBox(control);
+    const state = ticked ? "ticked" : "not ticked";
+    expect.soft(edge, `edge of ${name}, ${state}`).toBeGreaterThanOrEqual(3);
+    if (ticked) expect.soft(mark, `tick of ${name}`).toBeGreaterThanOrEqual(3);
+    else expect.soft(mark, `inside of ${name}, ${state}`).toBeLessThan(1.5);
+  }
 }
 
 /** Walks the controls with the Tab key, as a person does, and measures each outline. */
