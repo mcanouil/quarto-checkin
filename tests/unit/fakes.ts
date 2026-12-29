@@ -276,6 +276,8 @@ export class TrainerRelay {
   readonly rows = new Map<string, StoredState>();
   readonly sessions: string[] = [];
   readonly blocked = new Set<string>();
+  /** The participants whom the relay fails to remove. */
+  readonly stuck = new Set<string>();
   sessionId = "";
   publicKey = "";
   expiresAt = 0;
@@ -369,6 +371,7 @@ export class TrainerRelay {
           "removeParticipant",
           [id, participantId],
           () => {
+            if (this.stuck.has(participantId)) throw new RelayFailure("offline");
             this.blocked.add(participantId);
             this.drop(participantId);
           },

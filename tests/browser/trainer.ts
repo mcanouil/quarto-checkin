@@ -62,35 +62,16 @@ export async function newSession() {
   };
 }
 
-/** A session whose trainer link a page can open, with participants who have no page. */
-export async function newLinkedSession() {
+/** A session whose trainer link a page can open, with participants who have no page. A page derives its own token. */
+export async function newLinkedSession(token?: string) {
   const { id: sessionId, keys, publicKey } = await newPerson();
   const scalar = await exportPrivate(keys.privateKey);
-  const token = await trainerToken(scalar, sessionId);
-  await startSession(RELAY, ownerSecret(), publicKey, token);
+  const known = token ?? (await trainerToken(scalar, sessionId));
+  await startSession(RELAY, ownerSecret(), publicKey, known);
 
   return {
     trainerLink: (path: string) => `${path}#checkin-trainer=${sessionId}.${scalar}`,
-    end: () => relay.endSession(sessionId, token),
-
-    /**
-     * What anyone with the join link can send from a script: a join that the relay accepts, with a state that the
-     * trainer cannot read. The content is sealed for another key than the one of the session.
-     */
-    async addUnreadable(): Promise<void> {
-      const person = await newPerson();
-      const direction = "to-trainer";
-      const key = await sharedKey(person.keys.privateKey, person.publicKey, sessionId, direction);
-      const envelope = await seal(key, {
-        sessionId,
-        participantId: person.id,
-        publicKey: person.publicKey,
-        seq: 1,
-        direction,
-        content: {},
-      });
-      await relay.putState(sessionId, person.token, envelope);
-    },
+    end: () => relay.endSession(sessionId, known),
 
     /** Adds one participant. The function that it returns sends their next state. */
     async add(state: Partial<ParticipantState> & { name: string }) {

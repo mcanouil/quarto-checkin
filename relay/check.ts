@@ -16,7 +16,7 @@ let step = "";
 
 function advice(error: unknown): string {
   if (error instanceof RelayFailure) {
-    return `${error.message} ${error.code === null ? "Check the address." : (ADVICE[error.code] ?? "")}`.trim();
+    return `${error.message} ${(error.code && ADVICE[error.code]) ?? ""}`.trim();
   }
   // `fetch` reports each network failure as a TypeError or a timeout.
   if (error instanceof TypeError || (error instanceof Error && error.name === "TimeoutError")) {

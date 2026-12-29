@@ -177,7 +177,7 @@ test("the relay receives nothing of the trainer in clear", async ({ browser }) =
   await act(page, "end");
 
   const requests = await Promise.all(sent);
-  for (const kind of ["GET", "POST", "PUT", "PATCH", "DELETE", "SOCKET", "FRAME"]) {
+  for (const kind of ["GET", "POST", "PUT", "PATCH", "DELETE", "SOCKET"]) {
     expect(requests.some((request) => request.startsWith(kind)), kind).toBe(true);
   }
   expect(requests.filter((request) => markers.some((marker) => request.includes(marker)))).toEqual([]);

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
@@ -47,6 +48,16 @@ test("a request carries no referrer and no cookie", async ({ page }) => {
 test.describe("live", () => {
   const events = (page: Page) => page.evaluate(() => (window as unknown as TestWindow).events);
 
+  const openLive = (page: Page, relay: string) =>
+    page.evaluate((relay) => {
+      const target = window as unknown as TestWindow;
+      target.events = [];
+      target.stop = target.checkinTest.relayClient(relay).live("s", "token", {
+        message: (message) => target.events.push(message),
+        closed: () => target.events.push("closed"),
+      });
+    }, relay);
+
   /** Opens the socket on a page with a clock that the test moves. */
   async function connect(page: Page, handler: (socket: WebSocketRoute) => void, before = () => {}) {
     await page.clock.install();
@@ -54,36 +65,69 @@ test.describe("live", () => {
     await page.goto("/off.html");
     await page.addScriptTag({ content: script });
     await page.evaluate(before);
-    await page.evaluate(() => {
-      const target = window as unknown as TestWindow;
-      target.events = [];
-      target.stop = target.checkinTest.relayClient("https://relay.example").live("s", "token", {
-        message: (message) => target.events.push(message),
-        closed: () => target.events.push("closed"),
-      });
-    });
+    await openLive(page, "https://relay.example");
   }
 
-  test("the token goes in the first message, and never in the address", async ({ page }) => {
-    let address = "";
+  test("the token goes in the subprotocols, and never in the address or a message", async ({ page }) => {
+    const opened: unknown[] = [];
     const received: unknown[] = [];
     await connect(page, (socket) => {
-      address = socket.url();
-      socket.onMessage((message) => {
-        received.push(JSON.parse(String(message)));
-      });
+      opened.push([socket.url(), socket.protocols()]);
+      socket.onMessage((message) => void received.push(message));
     });
-    await expect.poll(() => received).toEqual([{ token: "token" }]);
-    expect(address).toBe("wss://relay.example/v1/sessions/s/live?version=1");
+    await expect
+      .poll(() => opened)
+      .toEqual([["wss://relay.example/v1/sessions/s/live?version=1", ["checkin", "token"]]]);
+    await page.clock.runFor(15_000);
+    expect(received).toEqual([]);
+  });
+
+  test("a relay from before the subprotocol is told as closed", async ({ page }) => {
+    let upgrades = 0;
+    const server = createServer();
+    // It accepts each socket, and its reply names no subprotocol.
+    server.on("upgrade", ({ headers }, socket) => {
+      upgrades++;
+      const accept = createHash("sha1")
+        .update(`${headers["sec-websocket-key"]}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`)
+        .digest("base64");
+      socket.on("error", () => {});
+      socket.write(
+        `HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`,
+      );
+    });
+    await new Promise<void>((resolve) => server.listen(0, "localhost", resolve));
+    try {
+      const address = `http://localhost:${(server.address() as AddressInfo).port}`;
+      await page.clock.install();
+      await page.goto("/off.html");
+      await page.addScriptTag({ content: script });
+      const accepted = await page.evaluate(
+        (url) =>
+          new Promise((resolve) => {
+            const socket = new WebSocket(url);
+            socket.onopen = () => resolve(true);
+            socket.onerror = () => resolve(false);
+          }),
+        address.replace("http", "ws"),
+      );
+      expect(accepted).toBe(true);
+      await openLive(page, address);
+      await expect.poll(() => upgrades).toBe(2);
+      // Firefox 162 and WebKit 27 open this socket, against the WHATWG standard. No `ready` arrives on it.
+      await page.clock.runFor(21_000);
+      await expect.poll(() => events(page)).toEqual(["closed"]);
+    } finally {
+      server.close();
+      server.closeAllConnections();
+    }
   });
 
   test("messages arrive, and the answer to a ping does not", async ({ page }) => {
     await connect(page, (socket) => {
-      socket.onMessage(() => {
-        socket.send(JSON.stringify({ type: "ready", now: 5 }));
-        socket.send("pong");
-        socket.send(JSON.stringify({ type: "session", joining: false }));
-      });
+      socket.send(JSON.stringify({ type: "ready", now: 5 }));
+      socket.send("pong");
+      socket.send(JSON.stringify({ type: "session", joining: false }));
     });
     await expect.poll(() => events(page)).toEqual([
       { type: "ready", now: 5 },
@@ -93,7 +137,7 @@ test.describe("live", () => {
 
   test("a close is told once", async ({ page }) => {
     await connect(page, (socket) => {
-      socket.onMessage(() => socket.close({ code: 4401 }));
+      socket.close({ code: 1006 });
     });
     await expect.poll(() => events(page)).toEqual(["closed"]);
     await page.clock.runFor(120_000);
@@ -105,7 +149,7 @@ test.describe("live", () => {
     let closed = false;
     await connect(page, (socket) => {
       relay = socket;
-      socket.onMessage(() => socket.send(JSON.stringify({ type: "ready", now: 5 })));
+      socket.send(JSON.stringify({ type: "ready", now: 5 }));
       socket.onClose(() => {
         closed = true;
       });
@@ -130,8 +174,8 @@ test.describe("live", () => {
     let answers = true;
     let pings = 0;
     await connect(page, (socket) => {
-      socket.onMessage((message) => {
-        if (message !== "ping") return socket.send(JSON.stringify({ type: "ready", now: 5 }));
+      socket.send(JSON.stringify({ type: "ready", now: 5 }));
+      socket.onMessage(() => {
         pings++;
         if (answers) socket.send("pong");
       });

@@ -11,7 +11,6 @@ export default defineConfig({
     compatibilityDate: "2026-12-01",
     workersDev: true,
     previewUrls: false,
-    // The address of a request holds IDs, so the relay keeps no log.
     observability: { enabled: false },
     env: {
       SESSIONS: bindings.durableObject({ worker: name, exportName: "Session" }),

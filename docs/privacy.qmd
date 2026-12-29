@@ -28,6 +28,8 @@ Nothing is sent before a participant selects "Join", and no message without "Sen
 Opening a join link asks the relay for the public key of the session, the expiry and the region.
 So the relay receives an IP address and the session ID.
 A visitor without a join link contacts nothing.
+Until a join link is opened, a page of the course stores only the boxes that the visitor ticks, in the browser.
+Pages opened before that do not count in the progress.
 
 After "Join", the participant's browser sends:
 
@@ -52,7 +54,7 @@ A nickname is still personal data if you can tell who uses it.
 - Cloudflare also sees the address of the course website, without the page, and it logs the internal ID of the session outside the European Union.
 - A display name does not prove who the person is. Two people can type the same one, and a person with the join link can type the name of another person. The trainer page shows two people, each with a short tag.
 - Any script on the same web origin can use the keys. It can also copy the unencrypted access tokens, and the owner secret if the trainer chose to keep it. All websites under one `github.io` address or one custom domain share an origin.
-- The trainer page creates no database, and stores no key, token or secret, until the trainer starts a session or opens a trainer link. The browser then keeps the key and the access token of that session until the session ends. It keeps the owner secret only if the trainer ticks "Keep the owner secret on this browser", and then also after the session, until the trainer selects "Forget the owner secret on this browser".
+- The trainer page creates no database until the trainer starts a session or opens a trainer link. The browser then keeps the key and the access token of that session until the session ends. It keeps the owner secret only if the trainer ticks "Keep the owner secret on this browser", and then also after the session, until the trainer selects "Forget the owner secret on this browser".
 - "End session" deletes the keys in the trainer's browser. If you never open the page again, an expired key stays there unused, and a saved trainer link stays where you saved it.
 - A participant's browser can open the data of that participant, and of nobody else.
 

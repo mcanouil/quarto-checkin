@@ -1,6 +1,6 @@
 // The calls to a running relay that the check and the load run share.
 import { hashToken, newIdentity, newToken } from "../src/shared/crypto";
-import { type ErrorCode, type LiveMessage, PROTOCOL_VERSION } from "../src/shared/protocol";
+import { type ErrorCode, LIVE_PROTOCOL, type LiveMessage, PROTOCOL_VERSION } from "../src/shared/protocol";
 
 const TIMEOUT = 20_000;
 
@@ -33,7 +33,7 @@ export async function call<T>(base: string, method: string, path: string, token?
   const reply = await response.json().catch(() => null);
   if (response.ok && reply !== null) return reply as T;
   if (reply?.relay === "checkin") throw new RelayFailure(reply.code, reply.message);
-  throw new RelayFailure(null, `The address answered ${response.status}, but not as a relay.`);
+  throw new RelayFailure(null, `The address answered ${response.status}, but not as a relay. Check the address.`);
 }
 
 /** A key pair with its ID and a new token. The private key stays in `keys`. */
@@ -58,7 +58,7 @@ export function openLive(
 ): Promise<WebSocket> {
   const url = new URL(`/v1/sessions/${sessionId}/live?version=${PROTOCOL_VERSION}`, base);
   url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
-  const socket = new WebSocket(url);
+  const socket = new WebSocket(url, [LIVE_PROTOCOL, token]);
   return new Promise((resolve, reject) => {
     const fail = (reason: string) => {
       clearTimeout(timer);
@@ -66,8 +66,7 @@ export function openLive(
       reject(new RelayFailure(null, reason));
     };
     const timer = setTimeout(() => fail("The socket did not get ready in time."), TIMEOUT);
-    socket.onopen = () => socket.send(JSON.stringify({ token }));
-    socket.onerror = () => fail("The socket did not open.");
+    socket.onerror = () => fail("The socket did not open. If the relay is older than this command, deploy it again.");
     socket.onclose = (event) => fail(`The relay closed the socket with code ${event.code}.`);
     socket.onmessage = (event) => {
       const message = JSON.parse(String(event.data)) as LiveMessage;

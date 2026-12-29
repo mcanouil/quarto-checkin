@@ -79,7 +79,7 @@ Bodies and replies are JSON.
 | `DELETE /v1/sessions/:id/participants/:pid` | Participant or trainer. | None. | `{}` |
 | `PUT /v1/sessions/:id/participants/:pid/answer` | Trainer. | Envelope. | `{}` |
 | `GET /v1/sessions/:id/states` | Trainer. | None. | `{ now, joining, expiresAt, states }` |
-| `GET /v1/sessions/:id/live?version=1` | Trainer, in the first message. | None. | WebSocket. |
+| `GET /v1/sessions/:id/live?version=1` | Trainer, in `sec-websocket-protocol`. | None. | WebSocket. |
 
 `answer` is an envelope or `null`.
 Each item of `states` is `{ participantId, envelope, answer, receivedAt }`.
@@ -153,14 +153,17 @@ The `message` tells the reader what to do.
 
 ### Live socket
 
-The first message of the client is `{ "token": "…" }`.
-A wrong token closes the socket with code 4401.
-A socket that sent no token within 5 seconds gets no message, and the relay closes it with code 4401.
-The relay answers the text `ping` with the text `pong`.
+The client offers two subprotocols, in this order: `checkin`, then the token of the trainer.
+The relay checks the token before it accepts the socket.
+If the token is correct, the relay selects `checkin` and sends `ready`.
+If the token is missing or wrong, the reply is `unauthorised`, and no socket opens.
+The relay never sends the token back.
+The relay answers the text `ping` with the text `pong`, and ignores each other message of the client.
+Do not write the `sec-websocket-protocol` header to a log, because it holds the token.
 
 | Message | When |
 | --- | --- |
-| `{ "type": "ready", "now": … }` | The token is correct. |
+| `{ "type": "ready", "now": … }` | The socket opens. |
 | `{ "type": "state", "state": … }` | A state or an answer arrives. |
 | `{ "type": "removed", "participantId": "…" }` | A participant leaves, or the trainer removes one. |
 | `{ "type": "session", "joining": … }` | The trainer opens or closes the session to new participants. |

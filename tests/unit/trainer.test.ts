@@ -37,14 +37,14 @@ beforeEach(() => {
 });
 
 /** Opens the trainer page in a tab. */
-async function open(link: Link = null, a: { from?: FakeBrowser; clock?: FakeClock; config?: CheckinConfig } = {}) {
+async function open(link: Link = null, a: { from?: FakeBrowser; clock?: FakeClock; config?: CheckinConfig; pageUrl?: string } = {}) {
   const trainer = await startTrainer({
     config: a.config ?? config,
     link,
     store: (a.from ?? browser).tab(),
     relay: relay.client,
     clock: a.clock ?? clock,
-    pageUrl: new URL(PAGE),
+    pageUrl: new URL(a.pageUrl ?? PAGE),
   });
   await settle();
   return trainer;
@@ -64,6 +64,12 @@ function linkOf(trainerLink: string): NonNullable<Link> & { kind: "trainer" } {
 
 const names = (trainer: Trainer) => trainer.view.people.map(({ name }) => name).sort();
 const personOf = (trainer: Trainer, { id }: { id: string }) => trainer.view.people.find((one) => one.id === id)!;
+
+/** Puts a state that cannot be read in the place of the one that the relay holds. */
+function spoil({ id }: FakePerson) {
+  const row = relay.rows.get(id)!;
+  relay.rows.set(id, { ...row, envelope: { ...row.envelope, seq: row.envelope.seq + 1, nonce: "AAAAAAAAAAAAAAAA" } });
+}
 
 /** Whether the browser still holds a key. */
 const holdsKey = () => [...browser.records.values()].some((value) => privateKeys(value).length > 0);
@@ -96,6 +102,13 @@ describe("starting", () => {
     expect(trainer.joinLink()).toBe(joinLink);
     expect(trainerLink).toMatch(new RegExp(`^${PAGE}#checkin-trainer=${relay.sessionId}\\.[\\w-]{43}$`));
     expect(trainer.view).toMatchObject({ status: "live", joining: true, expiresAt: clock.now() + 72 * HOUR });
+  });
+
+  test("outside a project, the join link is the address of the page of the trainer", async () => {
+    const pageUrl = `${PAGE}?from=mail#start`;
+    const trainer = await open(null, { config: { ...config, root: "./", standalone: true }, pageUrl });
+    const { joinLink } = await trainer.start(OWNER_SECRET);
+    expect(joinLink).toBe(`${PAGE}#checkin=${relay.sessionId}`);
   });
 
   test("uses the duration of the site", async () => {
@@ -339,8 +352,7 @@ describe("the people", () => {
     const { trainer } = await started();
     const ada = await FakePerson.join(relay, "Ada");
     const bob = await FakePerson.join(relay, "Bob");
-    const { envelope, ...row } = relay.rows.get(bob.id)!;
-    relay.rows.set(bob.id, { ...row, envelope: { ...envelope, nonce: "AAAAAAAAAAAAAAAA" } });
+    spoil(bob);
     const reloaded = await open(null);
     expect(reloaded.view.unreadable).toBe(1);
     expect(names(reloaded)).toEqual(["Ada"]);
@@ -619,12 +631,6 @@ describe("the trainer's other rights", () => {
     expect([...relay.blocked]).toEqual([ada.id]);
   });
 
-  /** Puts a state that cannot be read in the place of the one that the relay holds. */
-  function spoil({ id }: FakePerson) {
-    const row = relay.rows.get(id)!;
-    relay.rows.set(id, { ...row, envelope: { ...row.envelope, seq: row.envelope.seq + 1, nonce: "AAAAAAAAAAAAAAAA" } });
-  }
-
   async function unlisted(...names: string[]) {
     await started();
     const people: FakePerson[] = [];
@@ -643,6 +649,28 @@ describe("the trainer's other rights", () => {
     expect(trainer.view).toMatchObject({ unreadable: 0, unlisted: 0 });
     expect(names(trainer)).toEqual(["Ada"]);
     expect([...relay.blocked].sort()).toEqual([one!.id, two!.id].sort());
+  });
+
+  test("changes the view once for the whole removal", async () => {
+    await unlisted("One", "Two", "Three");
+    const trainer = await open();
+    const seen: number[] = [];
+    trainer.onChange((view) => seen.push(view.unlisted));
+    await trainer.removeUnlisted();
+    await settle();
+    expect(seen).toEqual([0]);
+  });
+
+  test("keeps those that the relay did not remove, and counts them", async () => {
+    const [one, two] = await unlisted("One", "Two");
+    const trainer = await open();
+    relay.stuck.add(two!.id);
+    const seen: number[] = [];
+    trainer.onChange((view) => seen.push(view.unlisted));
+    expect(await trainer.removeUnlisted()).toMatchObject({ removed: 1, failure: { code: "offline" } });
+    await settle();
+    expect(seen).toEqual([1]);
+    expect([...relay.blocked]).toEqual([one!.id]);
   });
 
   test("keeps a person who is in the list, although the latest state cannot be read", async () => {
