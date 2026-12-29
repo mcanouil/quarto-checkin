@@ -27,5 +27,5 @@ export function serve(locate) {
       response.writeHead(404).end();
     }
   });
-  server.listen(4173, "localhost");
+  return server.listen(4173, "localhost");
 }
