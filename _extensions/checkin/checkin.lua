@@ -52,9 +52,9 @@ local function user_language(meta)
 	if context and context.language then
 		return context.language
 	end
-	local language = meta.language
-	if language == nil or pandoc.utils.type(language) == "table" then
-		return language or {}
+	local language = meta.language or {}
+	if pandoc.utils.type(language) == "table" then
+		return language
 	end
 	local path = pandoc.utils.stringify(language)
 	local root = quarto.project.directory or "."

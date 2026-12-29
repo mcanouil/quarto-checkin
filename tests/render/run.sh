@@ -193,12 +193,12 @@ page_has '"root":"./"'
 page_lacks '"standalone"'
 
 page_config() { sed -n 's/.*id="checkin-config">\(.*\)<\/script>.*/\1/p' "$1"; }
-# same_on_quarto2 <what to render> <page>...: both versions write the same configuration.
+# same_on_quarto2 <what to render> <page>...: Quarto 2 writes the same configuration
+# as the pages that Quarto 1 already wrote.
 same_on_quarto2() {
 	local target="$1" page status
 	shift
 	name="${target} on Quarto 2"
-	quarto render "${target}" >/dev/null 2>&1 || fail "Quarto 1 does not render"
 	for page in "$@"; do
 		page_config "${page}" >"${page}.expected"
 		[[ -s "${page}.expected" ]] || fail "no configuration from Quarto 1 in ${page}"
@@ -225,21 +225,22 @@ if [[ -n "${QUARTO2:-}" ]]; then
 	cp language-file.yml site/
 	printf 'project:\n  type: website\nlanguage: language-file.yml\n' >site/_quarto.yml
 	rm site/pages/_metadata.yml
+	quarto render site >/dev/null 2>&1 || fail "Quarto 1 does not render the project"
 	same_on_quarto2 site site/_site/index.html site/_site/pages/page.html
 	# A path in `_metadata.yml` is relative to its folder, also for a page in a folder below.
 	printf 'project:\n  type: website\n' >site/_quarto.yml
 	printf 'language: folder-language.yml\n' >site/pages/_metadata.yml
 	printf 'checkin-leave: "From the folder file"\n' >site/pages/folder-language.yml
-	mkdir -p site/pages/deep
+	mkdir -p site/pages/deep site/pages/rooted
 	cp ok-localhost.qmd site/pages/deep/page.qmd
-	log="$("${QUARTO2}" render site 2>&1)"
-	name="folder language file on Quarto 2"
+	# A path that starts with `/` is relative to the project.
+	printf 'language: /language-file.yml\n' >site/pages/rooted/_metadata.yml
+	cp ok-localhost.qmd site/pages/rooted/page.qmd
+	name="language file of a folder on Quarto 2"
+	"${QUARTO2}" render site >/dev/null 2>&1 || fail "the project does not render"
 	html="site/_site/pages/deep/page.html"
 	page_has '"leave":"From the folder file"'
-	# A path that starts with `/` is relative to the project.
-	printf 'language: /language-file.yml\n' >site/pages/_metadata.yml
-	log="$("${QUARTO2}" render site 2>&1)"
-	name="rooted language file on Quarto 2"
+	html="site/_site/pages/rooted/page.html"
 	page_has '"leave":"Partir"'
 else
 	echo "Quarto 2 checks skipped: QUARTO2 is not set."
