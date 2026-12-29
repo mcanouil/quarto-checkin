@@ -92,7 +92,7 @@
 		}
 
 		// A category list or a title meta strip outside every landmark becomes a
-		// named landmark, so the region rule passes. `common/html/a11y-document.html`
+		// named landmark, so the region rule passes. `_vendor/quarto-kit/a11y-document.html`
 		// already wraps a category list that follows its title, so this skips it,
 		// and it skips the copies in the sidebar toggle, which are not unique.
 		// Related upstream: https://github.com/quarto-dev/quarto-cli/issues/14377
@@ -115,19 +115,18 @@
 			labelOnce(el, "complementary", labels["listing-filters"]);
 		});
 		// An empty strip (Quarto writes it with whitespace only) is hidden by SCSS and has no landmark.
-		document.querySelectorAll(".quarto-title-meta").forEach((el) => {
-			if (el.firstElementChild) labelOnce(el, "region", labels["page-metadata"]);
+		// Quarto puts some blocks of an about page outside `main`, so each one
+		// there is a region, named by the title of the page.
+		// Upstream: none filed (WCAG 1.3.1)
+		// Remove when: Quarto puts the blocks of an about page in `main`.
+		document.querySelectorAll('[class*="quarto-about-"]').forEach((block) => {
+			if (block.closest("main, header, footer, nav, aside, [role]")) return;
+			block.setAttribute("role", "region");
+			block.setAttribute("aria-label", document.querySelector("h1.title")?.textContent.trim() || document.title);
 		});
 
-		// Quarto marks the sidebar link to the current page with a class only, so
-		// a screen reader cannot tell which page is current. The copy of the
-		// sidebar that Quarto shows when content overlaps it is cloned later, and
-		// keeps the attribute.
-		// Upstream: https://github.com/quarto-dev/quarto-cli/issues/15190
-		// Remove when: the minimum Quarto version includes the fix.
-		// Not SCSS: aria-current is an attribute, which CSS cannot set.
-		document.querySelectorAll("#quarto-sidebar .sidebar-link.active:not([aria-current])").forEach((link) => {
-			link.setAttribute("aria-current", "page");
+		document.querySelectorAll(".quarto-title-meta").forEach((el) => {
+			if (el.firstElementChild) labelOnce(el, "region", labels["page-metadata"]);
 		});
 
 		// The accessible name of the previous and next page links is the page

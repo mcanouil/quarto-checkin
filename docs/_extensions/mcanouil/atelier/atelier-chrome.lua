@@ -14,10 +14,10 @@
 local atelier = require(quarto.utils.resolve_path('kit.lua'):gsub('%.lua$', ''))
 local logo = require(quarto.utils.resolve_path('logo.lua'):gsub('%.lua$', ''))
 local palette = require(quarto.utils.resolve_path('palette.lua'):gsub('%.lua$', ''))
-local loader = dofile(quarto.utils.resolve_path('common/lua/loader.lua'))
+local loader = atelier.loader
 local fonts = loader.common('fonts')
 local meta_mod = loader.vendor('metadata')
-local ctx = loader.common('context').new({ name = 'atelier' })
+local ctx = atelier.ctx
 
 --- Keys of the labels, without the `atelier-` prefix, in output order.
 --- The text comes from the `language` files.
@@ -38,7 +38,6 @@ local LABELS = {
   'home',
   'logo-link',
   'version',
-  'opens-in-new-tab',
 }
 
 --- Version of the `site_libs` folder of the fonts, not of one package.
