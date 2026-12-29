@@ -80,6 +80,15 @@ Send the link again.
 The live connection failed.
 The page asks for new data every 10 seconds, and it is otherwise the same.
 
+### The trainer page counts people whose data cannot be read
+
+Anyone who has the join link can send data that the trainer page cannot read, and can fill the session with it.
+In the "Session" panel, select "Close joining", then remove them with the button under the count.
+The button has the name "Remove those not in the list", with their number.
+While joining is closed, nobody new can join, so open it again only when you need to.
+A session takes 300 joins in total.
+If it reached that number, start a new session and share its join link privately.
+
 ### A link gives a session that is over
 
 A session ends when you end it or when it expires.

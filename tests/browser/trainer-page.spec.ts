@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { type Browser, expect, type Locator, type Page, test } from "@playwright/test";
 import jsQR from "jsqr";
-import type { ParticipantState } from "../../src/shared/protocol";
+import { LIMITS, type ParticipantState } from "../../src/shared/protocol";
 import { checkControls } from "./checks";
 import { later } from "./helpers";
 import { newLinkedSession, ownerSecret, RELAY } from "./trainer";
@@ -294,6 +294,31 @@ test("remove, close joining, mark all as seen and end", async ({ page }) => {
   await button(page, "Yes, end the session").click();
   await expect(page.getByText("Delete the saved trainer link.")).toBeVisible();
   await expect(page.getByRole("table")).toHaveCount(0);
+});
+
+test("junk that fills the session can be removed without ending it", async ({ page }) => {
+  const session = await openSession(page);
+  await Promise.all(Array.from({ length: LIMITS.participants }, () => session.addUnreadable()));
+  const count = page.getByText(`People whose latest data cannot be read: ${LIMITS.participants}`);
+  await expect(count).toBeVisible();
+  await expect(rows(page)).toHaveCount(0);
+  await expect(session.add({ name: "Ada" })).rejects.toMatchObject({ code: "full" });
+
+  const remove = button(page, `Remove those not in the list (${LIMITS.participants})`);
+  await expect(remove).toHaveAccessibleDescription(`People whose latest data cannot be read: ${LIMITS.participants}`);
+  await remove.click();
+  await expect(button(page, "Cancel")).toBeFocused();
+  await button(page, "Cancel").click();
+  await expect(remove).toBeFocused();
+  await remove.click();
+  await button(page, "Yes, remove").click();
+  await expect(count).toBeHidden();
+  // The button is gone with the note, so the focus goes to the trainer page.
+  await expect(page.locator(".checkin-trainer")).toBeFocused();
+  await expect(announcer(page)).toHaveText(`People removed: ${LIMITS.participants}`);
+
+  await session.add({ name: "Ada" });
+  await expect(names(page)).toHaveText(["Ada"]);
 });
 
 test("without the socket, the page says that it is not live", async ({ page }) => {

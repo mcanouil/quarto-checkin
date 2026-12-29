@@ -1,6 +1,6 @@
 // The entry point of the relay: it checks the origin, the version and the form of a request,
 // then calls the object of the session.
-import { hashToken, idOf } from "../../src/shared/crypto";
+import { CIPHERTEXT_LENGTHS, hashToken, idOf } from "../../src/shared/crypto";
 import {
   type Envelope,
   type ErrorCode,
@@ -105,7 +105,8 @@ async function readEnvelope(request: Request, expected: string): Promise<Envelop
     !Number.isSafeInteger(seq) ||
     (seq as number) < 0 ||
     !matches(nonce, NONCE) ||
-    !matches(ciphertext, CONTENT)
+    !matches(ciphertext, CONTENT) ||
+    !CIPHERTEXT_LENGTHS.includes(ciphertext.length)
   ) {
     throw badRequest("The envelope is malformed, or it is for another participant.");
   }
