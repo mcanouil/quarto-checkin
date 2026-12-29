@@ -48,6 +48,16 @@ test("a request carries no referrer and no cookie", async ({ page }) => {
 test.describe("live", () => {
   const events = (page: Page) => page.evaluate(() => (window as unknown as TestWindow).events);
 
+  const openLive = (page: Page, relay: string) =>
+    page.evaluate((relay) => {
+      const target = window as unknown as TestWindow;
+      target.events = [];
+      target.stop = target.checkinTest.relayClient(relay).live("s", "token", {
+        message: (message) => target.events.push(message),
+        closed: () => target.events.push("closed"),
+      });
+    }, relay);
+
   /** Opens the socket on a page with a clock that the test moves. */
   async function connect(page: Page, handler: (socket: WebSocketRoute) => void, before = () => {}) {
     await page.clock.install();
@@ -55,14 +65,7 @@ test.describe("live", () => {
     await page.goto("/off.html");
     await page.addScriptTag({ content: script });
     await page.evaluate(before);
-    await page.evaluate(() => {
-      const target = window as unknown as TestWindow;
-      target.events = [];
-      target.stop = target.checkinTest.relayClient("https://relay.example").live("s", "token", {
-        message: (message) => target.events.push(message),
-        closed: () => target.events.push("closed"),
-      });
-    });
+    await openLive(page, "https://relay.example");
   }
 
   test("the token goes in the subprotocols, and never in the address or a message", async ({ page }) => {
@@ -109,14 +112,7 @@ test.describe("live", () => {
         address.replace("http", "ws"),
       );
       expect(accepted).toBe(true);
-      await page.evaluate((relay) => {
-        const target = window as unknown as TestWindow;
-        target.events = [];
-        target.checkinTest.relayClient(relay).live("s", "token", {
-          message: (message) => target.events.push(message),
-          closed: () => target.events.push("closed"),
-        });
-      }, address);
+      await openLive(page, address);
       await expect.poll(() => upgrades).toBe(2);
       // Firefox 162 and WebKit 27 open this socket, against the WHATWG standard. No `ready` arrives on it.
       await page.clock.runFor(21_000);
