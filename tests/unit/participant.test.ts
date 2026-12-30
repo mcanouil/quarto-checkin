@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "vitest";
-import type { Link } from "../../src/browser/head";
+import type { Link } from "../../src/browser/link";
 import { startParticipant } from "../../src/browser/participant";
 import { provide } from "../../src/browser/progress";
 import { type RelayClient, RelayFailure } from "../../src/browser/relay-client";

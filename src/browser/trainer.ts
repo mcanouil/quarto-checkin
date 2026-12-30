@@ -9,7 +9,7 @@ import {
 } from "../shared/crypto";
 import type { Clock } from "./clock";
 import type { CheckinConfig } from "./config";
-import type { Link } from "./head";
+import { type Link, linkThrough } from "./link";
 import { followSession, isOver, type LiveSession, type Person, type SessionKeys } from "./live-session";
 import { type RelayClient, RelayFailure } from "./relay-client";
 import type { Store } from "./store";
@@ -71,8 +71,10 @@ export async function startTrainer(a: {
   relay: RelayClient;
   clock: Clock;
   pageUrl: URL;
+  /** Null for an embedded document: its links open the document itself. */
+  openingPage: URL | null;
 }): Promise<Trainer> {
-  const { config, store, relay, clock, pageUrl } = a;
+  const { config, store, relay, clock, pageUrl, openingPage } = a;
   const listeners = new Set<(view: TrainerView) => void>();
   let active: LiveSession | null = null;
   let over = false;
@@ -145,18 +147,21 @@ export async function startTrainer(a: {
 
   // The links.
 
+  function linkTo(url: URL, fragment: string): string {
+    if (openingPage) return linkThrough(openingPage, fragment, url.pathname + url.search);
+    url.hash = fragment;
+    return url.href;
+  }
+
   function joinLinkOf(sessionId: string): string {
     // The root of a single document is its folder, and nothing is served there for it.
     const url = new URL(config.standalone ? pageUrl : new URL(config.root, pageUrl));
     url.search = "";
-    url.hash = `checkin=${sessionId}`;
-    return url.href;
+    return linkTo(url, `checkin=${sessionId}`);
   }
 
   function trainerLinkOf(sessionId: string, scalar: string): string {
-    const url = new URL(pageUrl);
-    url.hash = `checkin-trainer=${sessionId}.${scalar}`;
-    return url.href;
+    return linkTo(new URL(pageUrl), `checkin-trainer=${sessionId}.${scalar}`);
   }
 
   /** Gives null when the session of the link is over. */

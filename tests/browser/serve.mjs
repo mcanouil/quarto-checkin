@@ -30,6 +30,9 @@ mkdirSync(single);
 cpSync(join(root, "_extensions"), join(single, "_extensions"), { recursive: true });
 cpSync(join(root, "example.qmd"), join(single, "example.qmd"));
 execFileSync("quarto", ["render", "example.qmd"], { cwd: single, stdio: "inherit" });
-for (const file of ["example.html", "example_files"]) {
+// The same document as one file. It has its own source, because Quarto removes the folder of an embedded document.
+cpSync(join(root, "example.qmd"), join(single, "embedded.qmd"));
+execFileSync("quarto", ["render", "embedded.qmd", "--metadata", "embed-resources:true"], { cwd: single, stdio: "inherit" });
+for (const file of ["example.html", "example_files", "embedded.html"]) {
   cpSync(join(single, file), join(work, "_site/single", file), { recursive: true });
 }

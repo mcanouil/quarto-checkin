@@ -1,15 +1,22 @@
 import { type BrowserContext, expect, type Page } from "@playwright/test";
 import { RELAY } from "./trainer";
 
-export async function refuseStorage(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    Object.defineProperty(window, "indexedDB", {
+export async function refuseStorage(page: Page, storage: "indexedDB" | "sessionStorage" = "indexedDB"): Promise<void> {
+  await page.addInitScript((name) => {
+    Object.defineProperty(window, name, {
       get() {
         throw new DOMException("refused", "SecurityError");
       },
     });
-  });
+  }, storage);
 }
+
+/** The parts of a well-formed link to a session that no relay knows. */
+export const sample = (() => {
+  const id = "AbCdEfGhIjKlMnOpQr-_12";
+  const scalar = "0123456789abcdefghijABCDEFGHIJ0123456789-_x";
+  return { id, scalar, join: `#checkin=${id}`, trainer: `#checkin-trainer=${id}.${scalar}` };
+})();
 
 /** Polls a value while the time of the page passes. */
 export const later = <T>(page: Pick<Page, "clock">, step: number, read: () => Promise<T>) =>

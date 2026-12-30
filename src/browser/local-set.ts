@@ -1,6 +1,6 @@
 // A set kept in the browser, or in memory when the browser refuses storage.
 import { siteRoot } from "./config";
-import type { Link } from "./head";
+import type { Link } from "./link";
 
 /** The start of every key of this site. Read after the page has loaded. */
 export function storagePrefix(): string {

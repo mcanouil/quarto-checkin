@@ -1,9 +1,8 @@
+// A link in the address of the course page itself, as an embedded document and Checkin 0.1.0 make it.
 import { expect, test, type Page } from "@playwright/test";
+import { sample } from "./helpers";
 
-const id = "AbCdEfGhIjKlMnOpQr-_12";
-const scalar = "0123456789abcdefghijABCDEFGHIJ0123456789-_x";
-const join = `#checkin=${id}`;
-const trainer = `#checkin-trainer=${id}.${scalar}`;
+const { id, scalar, join, trainer } = sample;
 
 const state = (page: Page) =>
   page.evaluate(() => ({
@@ -24,21 +23,6 @@ test("a trainer link is read, and its fragment removed", async ({ page }) => {
   const { link, address } = await state(page);
   expect(link).toEqual({ kind: "trainer", sessionId: id, scalar });
   expect(address).not.toContain("#");
-});
-
-test("no other script sees the fragment", async ({ page }) => {
-  await page.route(/\.js$/, async (route) => {
-    if (route.request().url().endsWith("/checkin-head.js")) return route.continue();
-    const response = await route.fetch();
-    await route.fulfill({
-      response,
-      body: `(window.seen ??= []).push(location.href);\n${await response.text()}`,
-    });
-  });
-  await page.goto(`/setup.html${trainer}`);
-  const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen);
-  expect(seen.length).toBeGreaterThan(5);
-  expect(seen.filter((address) => address.includes("#"))).toEqual([]);
 });
 
 test("the fragment of a heading stays", async ({ page }) => {
@@ -89,7 +73,7 @@ test("a link opened on the page that is already open is read", async ({ page }) 
   expect(page.url()).not.toContain("#");
 });
 
-test("a provider that loads between the two scripts is kept", async ({ page }) => {
+test("a provider that loads before checkin.js is kept", async ({ page }) => {
   await page.route("**/quarto-nav.js", (route) =>
     route.fulfill({
       contentType: "text/javascript",
