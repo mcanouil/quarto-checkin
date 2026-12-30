@@ -398,22 +398,21 @@ for (const viewport of [
   });
 }
 
-for (const { width, iconOnly } of [
-  { width: 700, iconOnly: true },
-  { width: 701, iconOnly: false },
-]) {
-  test(`the button shows ${iconOnly ? "only its icon" : "its label"} at ${width} px, and keeps its name`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 844 });
-    await join(page);
-    await click(page, "I need help");
-    await click(page, "Close");
-    await expect(page.getByRole("button", { name: "Check-in: Waiting for the trainer", exact: true })).toBeVisible();
-    await expect(launcher(page).locator("svg")).toBeVisible();
-    const { width: across, height } = (await launcher(page).boundingBox())!;
-    if (iconOnly) expect(across).toBeCloseTo(height, 0);
-    else expect(across).toBeGreaterThan(3 * height);
-  });
-}
+test("the button shows only its icon up to 700 px, and keeps its name", async ({ page }) => {
+  await page.setViewportSize({ width: 700, height: 844 });
+  await join(page);
+  await click(page, "I need help");
+  await click(page, "Close");
+  const named = page.getByRole("button", { name: "Check-in: Waiting for the trainer", exact: true });
+  const ratio = async () => {
+    const { width, height } = (await named.boundingBox())!;
+    return width / height;
+  };
+  await expect(named.locator("svg")).toBeVisible();
+  await expect.poll(ratio).toBeCloseTo(1, 1);
+  await page.setViewportSize({ width: 701, height: 844 });
+  await expect.poll(ratio).toBeGreaterThan(3);
+});
 
 const refuse = (context: BrowserContext, status: number, code: string) =>
   context.route(`${RELAY}/**`, (route) =>

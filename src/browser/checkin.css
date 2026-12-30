@@ -353,7 +353,7 @@ body:has(.checkin-launcher:not([hidden])):not(:has(#quarto-content)) {
   padding-bottom: 4rem;
 }
 
-/* "Back to top" of Quarto starts 50 px above the edge of the window. The button reaches higher than that. */
+/* "Back to top" of Quarto starts 50 px above the edge of the window. */
 body:has(.checkin-launcher:not([hidden])) #quarto-back-to-top {
   bottom: 5rem;
 }
@@ -370,7 +370,6 @@ body:has(.checkin-launcher:not([hidden])) #quarto-back-to-top {
   box-shadow: 0 0.25rem 1rem rgb(0 0 0 / 30%);
 }
 
-/* The same width is in side-panel.ts. */
 @media (max-width: 700px) {
   .checkin-launcher {
     width: 2.75rem;
@@ -383,7 +382,6 @@ body:has(.checkin-launcher:not([hidden])) #quarto-back-to-top {
     height: 1.5rem;
   }
 
-  /* Still the name of the button for screen readers. */
   .checkin-launcher > span {
     position: absolute;
     width: 1px;
