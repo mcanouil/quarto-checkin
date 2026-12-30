@@ -137,7 +137,6 @@ async function start(request: Request, env: Env) {
   if (secret.length < SHORTEST_SECRET) {
     throw new Refusal("not-configured", `Set OWNER_SECRET on the relay to at least ${SHORTEST_SECRET} characters.`);
   }
-  // Counted before the secret is read, so that a guess over the limit learns nothing.
   const { success } = await env.START_LIMIT.limit({ key: request.headers.get("cf-connecting-ip") ?? "" });
   if (!success) throw new Refusal("rate-limited", "Too many tries to start a session. Wait one minute, then try again.");
   const [given, wanted] = await Promise.all([hashToken(bearer(request)), hashToken(secret)]);

@@ -15,7 +15,7 @@ export default defineConfig({
     env: {
       SESSIONS: bindings.durableObject({ worker: name, exportName: "Session" }),
       OWNER_SECRET: bindings.secret(),
-      START_LIMIT: bindings.rateLimit({ namespace: "1001", simple: { limit: Number(process.env.START_LIMIT ?? 10), period: 60 } }),
+      START_LIMIT: bindings.rateLimit({ namespace: "1001", simple: { limit: Number(process.env.TEST_START_LIMIT ?? 10), period: 60 } }),
       ALLOWED_ORIGINS: bindings.text(process.env.ALLOWED_ORIGINS ?? ""),
       REGION: bindings.text(process.env.REGION ?? "eu"),
     },
