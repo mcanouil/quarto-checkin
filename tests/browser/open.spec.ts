@@ -12,7 +12,11 @@ async function openingPage(page: Page): Promise<string> {
 }
 
 const open = async (page: Page, fragment: string) => page.goto((await openingPage(page)) + fragment);
-const link = (page: Page) => page.evaluate(() => window.quartoCheckin?.link);
+/** The link that the course page took. The address changes before the scripts of that page run. */
+async function link(page: Page) {
+  await page.waitForFunction(() => window.quartoCheckin?.read !== undefined);
+  return page.evaluate(() => window.quartoCheckin?.link);
+}
 const stored = (page: Page) => page.evaluate(() => JSON.stringify({ ...sessionStorage }));
 
 test("a join link reaches the course page, and stays nowhere", async ({ page }) => {
