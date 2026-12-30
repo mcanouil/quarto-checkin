@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### New Features
+
+- feat: Show only the icon of the check-in button on a narrow screen, so that it covers less of the page.
+
 ## 0.2.0 (2026-12-30)
 
 ### Bug Fixes

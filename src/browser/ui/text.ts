@@ -58,7 +58,7 @@ export function setLabel(element: HTMLElement, label: string, iconName?: IconNam
   if (element.textContent === label && element.dataset.icon === iconName) return;
   if (iconName) element.dataset.icon = iconName;
   else delete element.dataset.icon;
-  element.replaceChildren(...(iconName ? [icon(iconName)] : []), label);
+  element.replaceChildren(...(iconName ? [icon(iconName), h("span", {}, label)] : [label]));
 }
 
 /** A page, and the part of it that the person is in. */

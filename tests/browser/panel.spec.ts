@@ -378,7 +378,7 @@ for (const viewport of [
   test(`the button covers no control at ${viewport.width} by ${viewport.height}`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await join(page);
-    // The button is at its widest while a request waits.
+    // The label is at its longest while a request waits.
     await click(page, "I need help");
     await click(page, "Close");
     await expect(launcher(page)).toContainText("Waiting for the trainer");
@@ -398,22 +398,22 @@ for (const viewport of [
   });
 }
 
-test("a label of two lines covers no control", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await join(page);
-  await click(page, "I need help");
-  await click(page, "Close");
-  // Wide letters, as a longer language or the fonts of some systems give.
-  await page.addStyleTag({ content: ".checkin-launcher { letter-spacing: 0.2em; }" });
-  await expect.poll(async () => (await launcher(page).boundingBox())!.height).toBeGreaterThan(50);
-  await page.evaluate(() => {
-    const space = Object.assign(document.createElement("div"), { style: "height: 3000px" });
-    document.querySelector("main")!.append(space);
-    scrollTo({ top: document.body.scrollHeight, behavior: "instant" });
+for (const { width, iconOnly } of [
+  { width: 700, iconOnly: true },
+  { width: 701, iconOnly: false },
+]) {
+  test(`the button shows ${iconOnly ? "only its icon" : "its label"} at ${width} px, and keeps its name`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await join(page);
+    await click(page, "I need help");
+    await click(page, "Close");
+    await expect(page.getByRole("button", { name: "Check-in: Waiting for the trainer", exact: true })).toBeVisible();
+    await expect(launcher(page).locator("svg")).toBeVisible();
+    const { width: across, height } = (await launcher(page).boundingBox())!;
+    if (iconOnly) expect(across).toBeCloseTo(height, 0);
+    else expect(across).toBeGreaterThan(3 * height);
   });
-  await expect(page.locator("#quarto-back-to-top")).toBeVisible();
-  expect(await coveredControls(page)).toEqual([]);
-});
+}
 
 const refuse = (context: BrowserContext, status: number, code: string) =>
   context.route(`${RELAY}/**`, (route) =>
