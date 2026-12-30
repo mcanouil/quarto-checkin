@@ -14,6 +14,7 @@ description: "Limits of a Checkin session, what the extension does not do, and a
 | Message | 2,000 characters, and 20 messages at a time for each participant |
 | All the data of one participant | 64 KiB. The panel asks them to delete a message. |
 | Sends for each participant | 30 a minute |
+| Tries to start a session | 10 a minute for each network address |
 | Page title, module title and heading | 200 characters each. A longer one is cut. |
 | Address path of a page | 1,000 characters. A longer one is cut. |
 | Modules of a progress provider | 100. The others are not shown. |
@@ -47,6 +48,19 @@ These figures are arithmetic from the request counts in the tests of Checkin, no
 A request for help waits until you select "Done", and a message waits until you mark it as seen.
 Answer both to save requests.
 If you expect several large sessions on the same day, use the paid plan of Cloudflare.
+
+### Requests from other people
+
+The address of the relay is public, because every page of the course contains it.
+A person who knows the address can send requests without a join link.
+The relay refuses these requests, but Cloudflare counts each one, so a large number of them can use the requests of the day.
+
+The relay limits only the tries to start a session, so that nobody can guess the owner secret.
+It cannot limit the other requests for each network address, because all the participants in one room usually have the same address.
+
+If this happens to you, put the relay on a domain that you own, and add a rate limiting rule of Cloudflare to that domain.
+Cloudflare applies such a rule before the relay runs.
+The free plan gives one rule, and a `workers.dev` address has none.
 
 ## Not included
 

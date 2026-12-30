@@ -14,6 +14,8 @@ const CLOSED_NORMALLY = 1000;
 export interface Env {
   SESSIONS: DurableObjectNamespace<Session>;
   OWNER_SECRET: string;
+  /** Counts the tries to start a session, for each address. */
+  START_LIMIT: RateLimit;
   /** Web origins, with a comma or a space between them. */
   ALLOWED_ORIGINS: string;
   REGION: "eu" | "none";

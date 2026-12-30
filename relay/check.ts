@@ -1,7 +1,7 @@
 // Checks a running relay from end to end: npm run relay:check -- <url>
 import { open, parseState, seal, sharedKey, trainerToken, exportPrivate } from "../src/shared/crypto";
 import { type ErrorCode, type LiveMessage, PROTOCOL_VERSION, type StoredState } from "../src/shared/protocol";
-import { call, newPerson, openLive, RelayFailure, startSession } from "./client";
+import { call, isSafeAddress, newPerson, openLive, RelayFailure, startSession } from "./client";
 
 const WAIT = 10_000;
 
@@ -109,6 +109,10 @@ const base = process.argv[2];
 const secret = process.env.OWNER_SECRET;
 if (base === undefined || !URL.canParse(base) || !secret) {
   console.error("Usage: OWNER_SECRET=<secret> npm run relay:check -- <url>");
+  process.exit(2);
+}
+if (!isSafeAddress(base)) {
+  console.error("The address must use HTTPS, so that nobody reads the owner secret on the way. Only http://localhost can use HTTP.");
   process.exit(2);
 }
 try {

@@ -11,6 +11,8 @@ if (!existsSync(`${root}/.dev.vars`)) copyFileSync(`${root}/.dev.vars.example`, 
 
 process.env.ALLOWED_ORIGINS = "http://localhost:4173";
 process.env.REGION = "none";
+// Every test comes from one address, and together they start more sessions than one trainer does.
+process.env.START_LIMIT = "1000";
 // workerd waits for the disk several times in each request, on one thread, so a slow disk stops every test.
 // On Linux, /dev/shm is in memory.
 const state = mkdtempSync(join(existsSync("/dev/shm") ? "/dev/shm" : tmpdir(), "checkin-relay-"));
