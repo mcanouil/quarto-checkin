@@ -353,7 +353,7 @@ body:has(.checkin-launcher:not([hidden])):not(:has(#quarto-content)) {
   padding-bottom: 4rem;
 }
 
-/* "Back to top" of Quarto starts 50 px above the edge of the window. The button takes two lines with wide letters. */
+/* "Back to top" of Quarto starts 50 px above the edge of the window. */
 body:has(.checkin-launcher:not([hidden])) #quarto-back-to-top {
   bottom: 5rem;
 }
@@ -368,6 +368,28 @@ body:has(.checkin-launcher:not([hidden])) #quarto-back-to-top {
 
 .checkin-launcher:not(:hover, :active, :focus-visible) {
   box-shadow: 0 0.25rem 1rem rgb(0 0 0 / 30%);
+}
+
+@media (max-width: 700px) {
+  .checkin-launcher {
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+  }
+
+  .checkin-launcher .checkin-icon {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+
+  .checkin-launcher > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 
 /* Not `hidden`, which would remove the room for the button and make the page jump. */
