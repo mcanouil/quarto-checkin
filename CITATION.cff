@@ -9,5 +9,5 @@ authors:
 repository-code: "https://github.com/mcanouil/quarto-checkin"
 url: "https://m.canouil.dev/quarto-checkin/"
 license: "MIT License"
-date-released: "2026-12-29"
-version: 0.1.0
+date-released: "2026-12-30"
+version: 0.2.0
