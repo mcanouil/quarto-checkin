@@ -83,8 +83,7 @@ The participants see the trainer page and the participant panel together.
 In a website or a book, the join link opens the home page.
 Thus, the home page must use the filter.
 
-Both links go through `checkin-open.html`, a page that the extension adds to the library folder of the website.
-When you publish the website, include that folder.
+Both links go through `checkin-open.html`, a page that Quarto adds to the website by itself.
 
 With `format: dashboard`, the page follows the dark theme only with `respect-user-color-scheme: true`:
 

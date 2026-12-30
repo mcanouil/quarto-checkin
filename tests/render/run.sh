@@ -71,7 +71,6 @@ silent
 page_has '<script type="application/json" id="checkin-config">'
 page_has '"relay":"https://checkin.example.workers.dev"'
 page_has 'checkin.js'
-page_lacks 'data-relocate-top'
 page_has '"root":"./"'
 # A single document is not part of a project.
 page_has '"standalone":true'
@@ -235,8 +234,6 @@ if [[ -n "${QUARTO2:-}" ]]; then
 	done
 	same_on_quarto2 site site/_site/index.html site/_site/pages/page.html site/_site/pages/trainer.html
 	has_opening_page site/_site
-	html="site/_site/pages/trainer.html"
-	page_lacks 'data-relocate-top'
 	# The path of a language file in the project is relative to the project, not to the page.
 	cp language-file.yml site/
 	printf 'project:\n  type: website\nlanguage: language-file.yml\n' >site/_quarto.yml

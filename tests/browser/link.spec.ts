@@ -1,10 +1,8 @@
 // A link in the address of the course page itself, as an embedded document and Checkin 0.1.0 make it.
 import { expect, test, type Page } from "@playwright/test";
+import { sample } from "./helpers";
 
-const id = "AbCdEfGhIjKlMnOpQr-_12";
-const scalar = "0123456789abcdefghijABCDEFGHIJ0123456789-_x";
-const join = `#checkin=${id}`;
-const trainer = `#checkin-trainer=${id}.${scalar}`;
+const { id, scalar, join, trainer } = sample;
 
 const state = (page: Page) =>
   page.evaluate(() => ({

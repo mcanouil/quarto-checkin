@@ -1,10 +1,8 @@
 // The opening page: it takes the key out of a link before a page with other scripts loads.
 import { expect, type Page, test } from "@playwright/test";
+import { refuseStorage, sample } from "./helpers";
 
-const id = "AbCdEfGhIjKlMnOpQr-_12";
-const scalar = "0123456789abcdefghijABCDEFGHIJ0123456789-_x";
-const join = `#checkin=${id}`;
-const trainer = `#checkin-trainer=${id}.${scalar}`;
+const { id, scalar, join, trainer } = sample;
 
 /** The opening page is beside the script of the trainer page. Its folder depends on the version of Quarto. */
 async function openingPage(page: Page): Promise<string> {
@@ -79,13 +77,7 @@ for (const target of ["", "&page=", "&page=//evil.example/", "&page=https://evil
 }
 
 test("without storage, the opening page says so and leads to the course without the key", async ({ page }) => {
-  await page.addInitScript(() => {
-    Object.defineProperty(window, "sessionStorage", {
-      get() {
-        throw new DOMException("refused", "SecurityError");
-      },
-    });
-  });
+  await refuseStorage(page, "sessionStorage");
   await open(page, `${join}&page=/setup.html`);
   await expect(page.getByText("This link does not open.")).toBeVisible();
   expect(page.url()).not.toContain("#");

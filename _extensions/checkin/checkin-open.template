@@ -6,7 +6,6 @@
 <meta name="robots" content="noindex">
 <meta name="color-scheme" content="light dark">
 <title>Check-in</title>
-<script src="checkin-open.js"></script>
 </head>
 <body>
 <main>
@@ -14,5 +13,6 @@
 <p><a hidden>Go to the course</a></p>
 <noscript><p>This link needs JavaScript.</p></noscript>
 </main>
+<script src="checkin-open.js"></script>
 </body>
 </html>
