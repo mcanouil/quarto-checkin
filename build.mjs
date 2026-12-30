@@ -13,8 +13,8 @@ const options = {
 await build({
   ...options,
   entryPoints: [
-    { in: "src/browser/head.ts", out: "checkin-head" },
     { in: "src/browser/main.ts", out: "checkin" },
+    { in: "src/browser/open.ts", out: "checkin-open" },
     { in: "src/browser/ui/trainer-page.ts", out: "checkin-trainer" },
     { in: "src/browser/checkin.css", out: "checkin" },
   ],

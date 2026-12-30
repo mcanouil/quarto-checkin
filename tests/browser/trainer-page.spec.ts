@@ -806,12 +806,32 @@ test("names keep their capitals", async ({ page }) => {
   await expect(names(page)).toHaveCSS("text-transform", "none");
 });
 
+test("in an embedded document, the links open the document itself", async ({ page, browser }) => {
+  const { joinLink, trainerLink } = await startWithForm(page, "/single/embedded.html");
+  expect(joinLink).toMatch(/\/single\/embedded\.html#checkin=[\w-]{22}$/);
+  expect(trainerLink).toMatch(/\/single\/embedded\.html#checkin-trainer=[\w-]{22}\.[\w-]{43}$/);
+  const ada = await participant(browser, joinLink, "Ada");
+  await expect(names(page)).toHaveText(["Ada"]);
+  expect(ada.page.url()).not.toContain("#");
+  await ada.context.close();
+});
+
+test("a trainer link of the start form opens the session in another browser", async ({ page, browser }) => {
+  const { trainerLink } = await startWithForm(page);
+  const context = await browser.newContext();
+  const second = await context.newPage();
+  await second.goto(trainerLink);
+  await expect(second.getByText("Live", { exact: true })).toBeVisible();
+  await expect(second).toHaveURL("/trainer.html");
+  await context.close();
+});
+
 test("in a single document, a participant who opens the join link joins and appears on the trainer page", async ({
   page,
   browser,
 }) => {
   const { joinLink } = await startWithForm(page, "/single/example.html");
-  expect(joinLink).toMatch(/\/single\/example\.html#checkin=[\w-]{22}$/);
+  expect(joinLink).toMatch(/\/checkin-open\.html#checkin=[\w-]{22}&page=\/single\/example\.html$/);
   // Without a join link, the trainer has no participant panel.
   await expect(page.locator(".checkin-launcher")).toHaveCount(0);
 

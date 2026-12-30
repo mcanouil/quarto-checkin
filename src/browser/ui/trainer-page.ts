@@ -1,7 +1,7 @@
 // Entry point of checkin-trainer.js, which the filter adds only to a page with a `.checkin-trainer` div.
 import { systemClock } from "../clock";
 import { type CheckinConfig, readConfig, siteRoot } from "../config";
-import type { Link } from "../head";
+import { type Link, onThisSite } from "../link";
 import { whenParsed } from "../local-set";
 import { RelayFailure, relayClient } from "../relay-client";
 import { openStore } from "../store";
@@ -637,6 +637,16 @@ function mountTrainer(root: HTMLElement, trainer: Trainer, t: Text): void {
   render();
 }
 
+/** The filter puts the opening page beside this script. A script that is part of the document has no folder. */
+function findOpeningPage(): URL | null {
+  const { src } = document.currentScript as HTMLScriptElement;
+  if (src === "" || !onThisSite(new URL(src))) return null;
+  return new URL("checkin-open.html", src);
+}
+
+// Read now, because `currentScript` is null once the script ends.
+const openingPage = findOpeningPage();
+
 /** Leaves no private key where a later script of the page can read it. */
 function takeLink(): Link {
   const api = window.quartoCheckin;
@@ -658,6 +668,7 @@ async function main(config: CheckinConfig, root: HTMLElement, link: Link): Promi
       relay: relayClient(config.relay),
       clock: systemClock,
       pageUrl: new URL(location.href),
+      openingPage,
     });
     mountTrainer(root, trainer, t);
   } catch (error) {

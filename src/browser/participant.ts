@@ -24,7 +24,7 @@ import {
 } from "../shared/protocol";
 import type { Clock } from "./clock";
 import { tagOf } from "./derived";
-import type { Link } from "./head";
+import type { Link } from "./link";
 import type { Page } from "./page";
 import { currentProvider, onProgress } from "./progress";
 import { type RelayClient, RelayFailure } from "./relay-client";

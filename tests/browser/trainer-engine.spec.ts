@@ -40,6 +40,7 @@ async function openTrainer(page: Page, address = "/setup.html") {
       relay: relayClient(config.relay),
       clock: systemClock,
       pageUrl: new URL(location.href),
+      openingPage: null,
     });
   });
 }

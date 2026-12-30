@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import type { CheckinConfig } from "../../src/browser/config";
-import type { Link } from "../../src/browser/head";
+import type { Link } from "../../src/browser/link";
 import { startTrainer, type Trainer } from "../../src/browser/trainer";
 import { hashToken, newIdentity, seal, sharedKey, trainerToken } from "../../src/shared/crypto";
 import { LIMITS } from "../../src/shared/protocol";
@@ -37,7 +37,7 @@ beforeEach(() => {
 });
 
 /** Opens the trainer page in a tab. */
-async function open(link: Link = null, a: { from?: FakeBrowser; clock?: FakeClock; config?: CheckinConfig; pageUrl?: string } = {}) {
+async function open(link: Link = null, a: { from?: FakeBrowser; clock?: FakeClock; config?: CheckinConfig; pageUrl?: string; openingPage?: URL } = {}) {
   const trainer = await startTrainer({
     config: a.config ?? config,
     link,
@@ -45,6 +45,7 @@ async function open(link: Link = null, a: { from?: FakeBrowser; clock?: FakeCloc
     relay: relay.client,
     clock: a.clock ?? clock,
     pageUrl: new URL(a.pageUrl ?? PAGE),
+    openingPage: a.openingPage ?? null,
   });
   await settle();
   return trainer;
@@ -109,6 +110,16 @@ describe("starting", () => {
     const trainer = await open(null, { config: { ...config, root: "./", standalone: true }, pageUrl });
     const { joinLink } = await trainer.start(OWNER_SECRET);
     expect(joinLink).toBe(`${PAGE}#checkin=${relay.sessionId}`);
+  });
+
+  test("with an opening page, both links go through it and name the page that they open", async () => {
+    const openingPage = new URL("https://course.example/intro/site_libs/checkin-open.html");
+    const trainer = await open(null, { openingPage, pageUrl: `${PAGE}?from=mail#start` });
+    const { joinLink, trainerLink } = await trainer.start(OWNER_SECRET);
+    expect(joinLink).toBe(`${openingPage}#checkin=${relay.sessionId}&page=/intro/`);
+    const start = `${openingPage}#checkin-trainer=${relay.sessionId}.`;
+    expect(trainerLink.slice(0, start.length)).toBe(start);
+    expect(trainerLink.slice(start.length + 43)).toBe(`&page=${new URL(PAGE).pathname}?from=mail`);
   });
 
   test("uses the duration of the site", async () => {
@@ -207,7 +218,7 @@ describe("starting", () => {
     let asked = 0;
     const store = { ...browser.tab(), persist: async () => ++asked > 0 };
     const pageUrl = new URL(PAGE);
-    const trainer = await startTrainer({ config, link: null, store, relay: relay.client, clock, pageUrl });
+    const trainer = await startTrainer({ config, link: null, store, relay: relay.client, clock, pageUrl, openingPage: null });
     expect(asked).toBe(0);
     await trainer.start(OWNER_SECRET);
     expect(asked).toBe(1);
@@ -254,6 +265,7 @@ describe("the trainer link", () => {
       relay: otherRelay.client,
       clock,
       pageUrl: new URL(PAGE),
+      openingPage: null,
     });
     const { scalar } = linkOf((await other.start(OWNER_SECRET)).trainerLink);
     const from = new FakeBrowser();
@@ -272,6 +284,7 @@ describe("the trainer link", () => {
       relay: other.client,
       clock,
       pageUrl: new URL(PAGE),
+      openingPage: null,
     });
     const { scalar } = linkOf((await elsewhere.start(OWNER_SECRET)).trainerLink);
     relay.publicKey = other.publicKey;
@@ -292,7 +305,7 @@ describe("the trainer link", () => {
     const other = new TrainerRelay(clock);
     const both = together(other, running);
     const visit = (link: Link) =>
-      startTrainer({ config, link, store: browser.tab(), relay: both, clock, pageUrl: new URL(PAGE) });
+      startTrainer({ config, link, store: browser.tab(), relay: both, clock, pageUrl: new URL(PAGE), openingPage: null });
     const trainer = await visit(null);
     await trainer.start(OWNER_SECRET);
     await settle();

@@ -179,12 +179,7 @@ local function setup(meta, trainer)
 	quarto.doc.include_text("in-header", '<script type="application/json" id="checkin-config">' .. json .. "</script>")
 	quarto.doc.add_html_dependency({
 		name = EXTENSION_NAME,
-		scripts = {
-			-- Quarto 1 moves this script above all others, so that none of them can read a key in the address.
-			-- Quarto 2 ignores the attribute, and scripts before this one can read the key.
-			{ name = "checkin-head.js", path = "checkin-head.js", attribs = { ["data-relocate-top"] = "true" } },
-			"checkin.js",
-		},
+		scripts = { "checkin.js" },
 		stylesheets = { "checkin.css" },
 	})
 	return true
@@ -204,7 +199,16 @@ local function run(doc)
 	end
 	local result = doc:walk({ Div = check_list })
 	if trainer then
-		quarto.doc.add_html_dependency({ name = "checkin-trainer", scripts = { "checkin-trainer.js" } })
+		quarto.doc.add_html_dependency({
+			name = "checkin-trainer",
+			scripts = { "checkin-trainer.js" },
+			-- The page that the links open. The script of the trainer page finds it in its own folder.
+			-- Its source is not named `.html`, because many repositories tell Git to ignore such files.
+			resources = {
+				{ name = "checkin-open.html", path = "checkin-open.template" },
+				{ name = "checkin-open.js", path = "checkin-open.js" },
+			},
+		})
 	end
 	return result
 end

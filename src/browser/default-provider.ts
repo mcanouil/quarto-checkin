@@ -1,7 +1,7 @@
 // The provider for a site without its own: the boxes of the check lists, and
 // one module made of the pages opened from the sidebar after a join link.
 import { boxes, onTick } from "./check-lists";
-import type { Link } from "./head";
+import type { Link } from "./link";
 import { joinLinkOpened, storagePrefix, storedSet, whenParsed } from "./local-set";
 import type { ProgressProvider } from "./progress";
 

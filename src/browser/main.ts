@@ -4,7 +4,7 @@ import { startCheckLists } from "./check-lists";
 import { systemClock } from "./clock";
 import { readConfig, siteRoot } from "./config";
 import { defaultProvider } from "./default-provider";
-import type { Link } from "./head";
+import { type Link, openedLink, reloadOnLink } from "./link";
 import { joinLinkOpened, whenParsed } from "./local-set";
 import { browserPage } from "./page";
 import { type Participant, startParticipant } from "./participant";
@@ -18,7 +18,7 @@ export interface CheckinApi {
   read(): Progress;
   /** Set by a provider that loads before this script. */
   provider?: ProgressProvider;
-  /** Set by checkin-head.js: the link that opened the page. */
+  /** The link that opened the page. */
   link: Link;
   /** Null before the first join link, or when the browser refuses to store. Rejects when the relay does not have the key of the link. */
   participant: Promise<Participant | null>;
@@ -32,7 +32,9 @@ declare global {
 
 // A provider that loads first creates the object itself:
 // window.quartoCheckin ??= { provide(provider) { this.provider = provider; } };
-const { provider: early, link = null } = window.quartoCheckin ?? {};
+const early = window.quartoCheckin?.provider;
+const link = openedLink();
+reloadOnLink();
 // Started first, so that a tick is stored before any provider is told of it.
 startCheckLists();
 provide(defaultProvider(link));

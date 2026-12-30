@@ -52,6 +52,15 @@ page_text() {
 		fi
 	done < <(sed -n 's/^checkin-\([a-z0-9-]*\):.*/\1/p' _extensions/checkin/_language.yml)
 }
+# has_opening_page <folder of the libraries>: the page that the links open is beside the script
+# of the trainer page, which looks for it there.
+has_opening_page() {
+	local script folder
+	script="$(find "$1" -name checkin-trainer.js)"
+	folder="$(dirname "${script}")"
+	cmp -s _extensions/checkin/checkin-open.template "${folder}/checkin-open.html" || fail "no opening page beside ${script}"
+	cmp -s _extensions/checkin/checkin-open.js "${folder}/checkin-open.js" || fail "no script of the opening page beside ${script}"
+}
 # Quarto echoes the front matter itself, so that one line is left out.
 hides_secret() {
 	! grep -qF 'DoNotPrintMe' <<<"$(grep -v '^ *owner-secret:' <<<"${log}")" || fail "a message shows the secret"
@@ -61,7 +70,8 @@ render ok 0
 silent
 page_has '<script type="application/json" id="checkin-config">'
 page_has '"relay":"https://checkin.example.workers.dev"'
-page_has 'checkin-head.js'
+page_has 'checkin.js'
+page_lacks 'data-relocate-top'
 page_has '"root":"./"'
 # A single document is not part of a project.
 page_has '"standalone":true'
@@ -75,6 +85,7 @@ page_has '"policyUrl":"https://example.org/privacy"'
 page_has '"join":"Join"'
 page_has '"leave":"Leave"'
 page_lacks 'checkin-trainer'
+[[ -z "$(find ok_files -name 'checkin-open*')" ]] || fail "a page without the trainer has the opening page"
 page_text participant
 
 render ok-localhost 0
@@ -146,6 +157,7 @@ render trainer 0
 silent
 page_has 'checkin-trainer.js'
 page_has 'class="checkin-trainer"'
+has_opening_page trainer_files
 page_text trainer
 for fixture in trainer-off trainer-slides; do
 	render "${fixture}" 0
@@ -217,10 +229,14 @@ same_on_quarto2() {
 }
 
 if [[ -n "${QUARTO2:-}" ]]; then
+	rm -rf site/_site/site_libs
 	for fixture in example ok french language-file; do
 		same_on_quarto2 "${fixture}.qmd" "${fixture}.html"
 	done
 	same_on_quarto2 site site/_site/index.html site/_site/pages/page.html site/_site/pages/trainer.html
+	has_opening_page site/_site
+	html="site/_site/pages/trainer.html"
+	page_lacks 'data-relocate-top'
 	# The path of a language file in the project is relative to the project, not to the page.
 	cp language-file.yml site/
 	printf 'project:\n  type: website\nlanguage: language-file.yml\n' >site/_quarto.yml

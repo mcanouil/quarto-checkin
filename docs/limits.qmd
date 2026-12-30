@@ -89,6 +89,13 @@ While joining is closed, nobody new can join, so open it again only when you nee
 A session takes 300 joins in total.
 If it reached that number, start a new session and share its join link privately.
 
+### A link gives a page that does not exist
+
+A link contains the path of the library folder, and Quarto 1 and Quarto 2 use different folders.
+If you render the website with the other version during a session, the links from before stop working.
+Open the trainer page in the browser that started the session, and share the join link again.
+The page cannot show the trainer link again.
+
 ### A link gives a session that is over
 
 A session ends when you end it or when it expires.
