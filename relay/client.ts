@@ -20,6 +20,20 @@ export interface Person {
   token: string;
 }
 
+/** Whether the address is HTTPS, or HTTP on this computer. No other address gets the owner secret. */
+export function isSafeAddress(address: string): boolean {
+  const url = URL.parse(address);
+  if (url === null) return false;
+  return url.protocol === "https:" || (url.protocol === "http:" && url.hostname === "localhost");
+}
+
+/** Ends the command when the address is not safe for the owner secret and the tokens. */
+export function requireSafeAddress(address: string): void {
+  if (isSafeAddress(address)) return;
+  console.error("The address must use HTTPS, so that nobody reads the owner secret on the way. Only http://localhost can use HTTP.");
+  process.exit(2);
+}
+
 export async function call<T>(base: string, method: string, path: string, token?: string, body?: unknown): Promise<T> {
   const response = await fetch(new URL(path, base), {
     method,
@@ -28,6 +42,7 @@ export async function call<T>(base: string, method: string, path: string, token?
       ...(token === undefined ? {} : { authorization: `Bearer ${token}` }),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
+    redirect: "error",
     signal: AbortSignal.timeout(TIMEOUT),
   });
   const reply = await response.json().catch(() => null);

@@ -59,11 +59,14 @@ function newMessagesOf({ state, answer }: Row): string[] {
   return (state?.messages ?? []).map(({ id }) => id).filter((id) => !seen.has(id));
 }
 
+/** Two names that look the same give the same text: a character that shows nothing does not count. */
+const lookOf = (name: string) => name.normalize("NFKC").replace(/[\p{Cc}\p{Cf}]/gu, "").trim().toLowerCase();
+
 /** Two people can type the same name, so each gets a part of the ID that the others do not have. */
 function withTags(people: Person[]): Person[] {
   const groups = new Map<string, Person[]>();
   for (const person of people) {
-    const name = person.name.normalize("NFKC").trim().toLowerCase();
+    const name = lookOf(person.name);
     groups.set(name, [...(groups.get(name) ?? []), person]);
   }
   for (const group of groups.values()) {

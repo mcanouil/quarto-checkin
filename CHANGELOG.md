@@ -5,6 +5,10 @@
 ### Bug Fixes
 
 - fix: Open join and trainer links on a page without other scripts, so that no script of the course can read the key from the address, with Quarto 1 or Quarto 2.
+- fix: Give a tag to two people whose names differ only by a character that shows nothing.
+- fix: Stop any script that a web host adds to the opening page of a link, so that it cannot read the key.
+- fix: Limit the tries to start a session to 10 a minute for each network address, so that nobody can guess the owner secret.
+- fix: Refuse to send the owner secret from the relay check and the load run to an address without HTTPS.
 
 ## 0.1.0 (2026-12-29)
 

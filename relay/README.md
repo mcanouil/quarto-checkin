@@ -27,6 +27,8 @@ OWNER_SECRET=local-owner-secret-for-development npm run relay:check -- http://lo
 
 To use the local relay from a website, set `ALLOWED_ORIGINS` when you start it.
 
+The check and the load run send the owner secret only to an HTTPS address, or to `http://localhost`.
+
 ## Load run
 
 The load run simulates 40 participants for 8 hours.
@@ -121,6 +123,7 @@ The trainer token is 32 bytes of HKDF-SHA-256 from the private key of the traine
 - A session accepts 300 joins at most. A participant who leaves or is removed does not give a join back. After that, a new participant ID gets `full`.
 - A request body holds 98,304 bytes at most.
 - A participant can send 30 states a minute.
+- One network address can try to start a session 10 times a minute, with any secret. After that, it gets `rate-limited`.
 - If `joining` is `false`, a new participant ID gets `closed`. Known participants continue to send.
 - A removal by the trainer blocks the participant ID. A participant who leaves can join again.
 - A participant can delete an ID with no state, and the reply is `{}`.

@@ -403,6 +403,15 @@ describe("the people", () => {
     expect(personOf(trainer, bob).tag).toBeNull();
   });
 
+  test("an invisible character does not hide a name that two people have", async () => {
+    const { trainer } = await started();
+    const one = await FakePerson.join(relay, "Alice", { id: "A" });
+    const two = await FakePerson.join(relay, "Al\u200Bice\u202E", { id: "B" });
+    await settle();
+    expect(personOf(trainer, one).tag).toBe(one.id.slice(0, 2));
+    expect(personOf(trainer, two).tag).toBe(two.id.slice(0, 2));
+  });
+
   test("equal tags become longer", async () => {
     const { trainer } = await started();
     const one = await FakePerson.join(relay, "Alice");

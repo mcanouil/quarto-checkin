@@ -9,7 +9,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import { newToken } from "../src/shared/crypto";
 import { type Envelope, type LiveMessage, PROTOCOL_VERSION, type StoredState } from "../src/shared/protocol";
-import { call, newPerson, openLive, type Person, RelayFailure, startSession } from "../relay/client";
+import { call, requireSafeAddress, newPerson, openLive, type Person, RelayFailure, startSession } from "../relay/client";
 
 const STATE_FILE = ".load-session.json";
 /** A 4 KiB bucket and the AES-GCM tag. */
@@ -31,6 +31,7 @@ if (typeof base !== "string" || !URL.canParse(base) || !secret) {
   console.error("Usage: OWNER_SECRET=<secret> npm run relay:load -- <url> [hours] [participants] [seconds between changes] [seconds between questions]");
   process.exit(2);
 }
+requireSafeAddress(base);
 
 const random = (bytes: number) => Buffer.from(crypto.getRandomValues(new Uint8Array(bytes))).toString("base64url");
 const save = (saved: Saved) => writeFile(STATE_FILE, JSON.stringify(saved), { mode: 0o600 });

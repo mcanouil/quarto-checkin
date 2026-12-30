@@ -74,6 +74,16 @@ describe("starting a session", () => {
     expectError(await call("POST", "/v1/sessions", { token: secret, body: {}, env: settings }), "not-configured");
   });
 
+  test("one address has 10 tries to start a session in a minute", async () => {
+    const start = (address: string) => {
+      const headers = { "cf-connecting-ip": address };
+      return call("POST", "/v1/sessions", { token: "another-secret-of-32-characters-", body: {}, headers });
+    };
+    for (let tries = 0; tries < 10; tries++) expectError(await start("203.0.113.7"), "unauthorised");
+    expectError(await start("203.0.113.7"), "rate-limited");
+    expectError(await start("203.0.113.8"), "unauthorised");
+  });
+
   test("a session has the hash of its key as its ID", async () => {
     const now = Date.now();
     setClock(now);

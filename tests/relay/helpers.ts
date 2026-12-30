@@ -17,11 +17,13 @@ export interface Call {
   env?: Env;
 }
 
+/** Each call comes from a new address, unless `headers` gives one. */
 export async function call(method: string, path: string, { token, body, headers, env: settings = env }: Call = {}) {
   const request = new Request(`https://relay.example${path}`, {
     method,
     headers: {
       "x-checkin-version": String(PROTOCOL_VERSION),
+      "cf-connecting-ip": crypto.randomUUID(),
       ...(token === undefined ? {} : { authorization: `Bearer ${token}` }),
       ...headers,
     },

@@ -55,6 +55,24 @@ test("the opening page has no other script", async ({ page }) => {
   expect(html.match(/<script[^>]*>/g)).toEqual(['<script src="checkin-open.js">']);
 });
 
+test("a script that a host adds to the opening page does not run", async ({ page }) => {
+  const address = await openingPage(page);
+  await page.route(`**${address}`, async (route) => {
+    const response = await route.fetch();
+    const added = '<script>globalThis.added = "inline"</script><script src="https://other.example/added.js"></script>';
+    await route.fulfill({ response, body: (await response.text()).replace("</head>", `${added}</head>`) });
+  });
+  let asked = false;
+  await page.route("https://other.example/**", (route) => {
+    asked = true;
+    return route.fulfill({ contentType: "text/javascript", body: 'globalThis.added = "other"' });
+  });
+  await page.goto(`${address}#checkin=incomplete`);
+  await expect(page.locator("#message")).toBeVisible();
+  expect(await page.evaluate(() => (globalThis as { added?: string }).added)).toBeUndefined();
+  expect(asked).toBe(false);
+});
+
 test("the Back button skips the opening page", async ({ page }) => {
   await page.goto("/index.html");
   await open(page, `${join}&page=/setup.html`);
