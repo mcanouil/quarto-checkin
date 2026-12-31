@@ -160,11 +160,8 @@ local function setup(meta, trainer)
 	local cfg = config.read(resolved and resolved.merged or {})
 	local problems = config.problems(cfg, meta.extensions and meta.extensions[EXTENSION_NAME])
 	if #problems > 0 then
-		for _, problem in ipairs(problems) do
-			log.log_error(EXTENSION_NAME, problem)
-		end
-		-- Quarto 1 logs an error raised in a filter and still writes the page.
-		os.exit(1)
+		-- One message, because the render ends at the first one.
+		log.fail(EXTENSION_NAME, table.concat(problems, "\n[" .. EXTENSION_NAME .. "] "))
 	end
 	if not cfg.relay then
 		return false
