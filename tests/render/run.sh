@@ -105,6 +105,11 @@ render other-slidy 0
 silent
 page_lacks 'checkin-config'
 
+# A wrong option that does not stop the render is a warning.
+render warn-option 0
+says '(W) [checkin] privacy.dpo:'
+page_has '<script type="application/json" id="checkin-config">'
+
 render french 0
 silent
 page_has '"join":"Rejoindre"'

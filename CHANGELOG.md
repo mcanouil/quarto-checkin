@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- fix: A wrong option that does not stop the render no longer makes Quarto 2 end with an error. Both versions of Quarto now show a warning and write the page. (#39)
+- fix: When a setting stops the render, Quarto 2 now lists every problem. (#39)
+
 ## 0.3.0 (2026-12-30)
 
 ### New Features
